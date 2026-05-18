@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Plans:
 - [x] 00-01-PLAN.md — Spike AHK source + reproducible build.bat + Wave-0 static contract-check script
-- [ ] 00-02-PLAN.md — On-target operator test protocol + findings/Go-No-Go skeleton + PROJECT.md UIPI/decision record
+- [x] 00-02-PLAN.md — On-target operator test protocol + findings/Go-No-Go skeleton + PROJECT.md UIPI/decision record
 
 ### Phase 1: Foundation
 **Goal**: Establish the substrate every later phase sits on — a reproducible single-command portable build, DPI awareness declared at process startup before any coordinate/window call, and a config store that resolves beside the `.exe` and survives crashes and bad files.
@@ -133,7 +133,7 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 0. Feasibility Spike | 0/TBD | Not started | - |
+| 0. Feasibility Spike | 2/2 | Plans done — gate human_needed (operator test) | - |
 | 1. Foundation | 0/TBD | Not started | - |
 | 2. Hook Engine | 0/TBD | Not started | - |
 | 3. Input Injection | 0/TBD | Not started | - |
