@@ -54,6 +54,7 @@ another application is focused — with nothing to install and no admin rights.
 - Cross-platform (macOS / Linux) — target is Windows 10 Enterprise 2016 LTSB only
 - Requiring admin / UAC elevation — must run as a standard user on a locked-down machine
 - Installer or pre-installed framework dependency (.NET / Python) — must be portable, runtime bundled in the `.exe`
+- Driving elevated / administrator windows — blocked by Windows UIPI for a standard-user (medium-integrity) process; the intended user-facing message is fixed verbatim in docs/PHASE0-FINDINGS.md; runtime detection + surfacing is deferred to a later phase (Phase 0 documents the constraint only)
 
 ## Context
 
@@ -76,6 +77,7 @@ another application is focused — with nothing to install and no admin rights.
 - **Behavior**: Global low-level keyboard/mouse hooks so triggers and the panic key work while any other app is focused — because it must operate in the background during testing.
 - **Reliability**: Image-template matching must be robust enough for QA use, and abort (not mis-click) when the target is absent — because false input corrupts test runs.
 - **Performance**: Light enough background footprint to stay running continuously — because testers leave it armed all day.
+- **UIPI / integrity boundary**: WinMouse runs as a standard user (medium integrity) and therefore cannot send synthetic input to elevated / administrator (high-integrity) windows — Windows silently drops the input (the call returns success but has no effect); the only bypass is signed UIAccess, which is unavailable to an unsigned standard-user portable exe, and elevation is excluded by the no-admin constraint. This is a permanent architectural product boundary, not a bug.
 
 ## Key Decisions
 
@@ -88,6 +90,7 @@ another application is focused — with nothing to install and no admin rights.
 | Image-click uses user-supplied PNG; fail immediately on no-match | Reliability over convenience; no built-in snipper in v1 | — Pending |
 | Single self-contained `.exe` + sidecar config, runtime bundled, no admin | Locked-down LTSB portability requirement | — Pending |
 | Run once per trigger press; safety via global panic key only | Keeps v1 scope tight while staying safe | — Pending |
+| Stack Go/No-Go (AHK v2 vs pure-Go fallback) | Phase 0 hard gate — prove an unsigned portable exe launches as a standard user AND coordinates round-trip ≤1px on the real Win10 1607 LTSB build-14393 target before any feature work | — Pending Phase 0 on-target operator test (records GO/NO-GO + escape path taken, dated, in docs/PHASE0-FINDINGS.md) |
 
 ## Evolution
 
@@ -107,4 +110,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-18 after initialization*
+*Last updated: 2026-05-18 after Phase 0 planning (Go/No-Go decision row + UIPI constraint added)*
