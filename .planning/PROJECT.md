@@ -69,6 +69,13 @@ another application is focused — with nothing to install and no admin rights.
 - **Numpad coexistence:** numpad triggers must not clobber normal numpad typing — the
   per-binding modifier requirement addresses this; NumLock-state handling is a known
   implementation concern for downstream phases.
+- **Phase 0 status (2026-05-18):** Feasibility Spike automated/static work complete —
+  spike AHK source, reproducible `build.bat`, static contract gate (10/10), operator
+  test protocol, findings/Go-No-Go skeleton, and UIPI constraint all committed. The
+  hard-gate proof (SC-1 unsigned-exe launch + SC-2 coordinate round-trip) is **pending
+  an on-target run on the real Win10 1607 LTSB target** — tracked in
+  `.planning/phases/00-feasibility-spike/00-HUMAN-UAT.md`. PKG-01 is NOT yet validated;
+  the Go/No-Go decision stays "Pending" until the operator returns results.
 
 ## Constraints
 
@@ -110,4 +117,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-18 after Phase 0 planning (Go/No-Go decision row + UIPI constraint added)*
+*Last updated: 2026-05-18 after Phase 0 execution (spike source/build/protocol committed; SC-1/SC-2 pending on-target operator verification — PKG-01 not yet validated)*
