@@ -83,13 +83,28 @@ ApplyBestDpiAwareness() {
     ; CONTEXT.md decision: prove the round-trip under SetProcessDPIAware.
     ; SetProcessDPIAware returns BOOL nonzero on success; call EXACTLY ONCE
     ; (repeat calls fail with ERROR_ACCESS_DENIED once awareness is set).
-    if (user32Avail && DllCall("SetProcessDPIAware")) {
-        DpiPathUsed := "SetProcessDPIAware (user32, system-DPI-aware)"
+    ; Distinguish the two failure modes so the operator can act on WHY it
+    ; failed (RESEARCH.md: "Report the active DPI path so a virtualized run
+    ; is visible"). "Int" return type is explicit to match RtlGetVersion's
+    ; style and remove BOOL ambiguity for a future maintainer.
+    ; NOTE: A_LastError (the AHK v2 built-in, populated immediately after the
+    ; DllCall returns) is the correct way to read the OS error here -- a
+    ; second DllCall("GetLastError") would itself reset/observe a stale
+    ; thread error and misreport the cause.
+    if (user32Avail) {
+        if (DllCall("SetProcessDPIAware", "Int")) {
+            DpiPathUsed := "SetProcessDPIAware (user32, system-DPI-aware)"
+            return Map("ctx", ctxAvail, "shcore", shcoreAvail, "user32", 1)
+        }
+        lastErr := A_LastError
+        DpiPathUsed := "FAILED -- SetProcessDPIAware present but call returned 0 "
+                     . "(awareness already set before script? GetLastError="
+                     . lastErr . ")"
         return Map("ctx", ctxAvail, "shcore", shcoreAvail, "user32", 1)
     }
 
-    DpiPathUsed := "FAILED -- no DPI awareness applied"
-    return Map("ctx", ctxAvail, "shcore", shcoreAvail, "user32", user32Avail)
+    DpiPathUsed := "FAILED -- SetProcessDPIAware export ABSENT (unexpected on Vista+)"
+    return Map("ctx", ctxAvail, "shcore", shcoreAvail, "user32", 0)
 }
 
 ; Run the DPI probe-and-fallback NOW, before any GUI/coordinate call.
