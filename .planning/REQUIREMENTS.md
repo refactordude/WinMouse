@@ -1,0 +1,132 @@
+# Requirements: WinMouse
+
+**Defined:** 2026-05-18
+**Core Value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
+
+## v1 Requirements
+
+Requirements for initial release. Each maps to roadmap phases.
+
+### Platform & Packaging
+
+- [ ] **PKG-01**: Tool runs as a single portable `.exe` on Windows 10 Enterprise 2016 LTSB as a standard user, with no installer and no pre-installed runtime
+- [ ] **PKG-02**: Tool stores bindings in a sidecar config file beside the `.exe` and reloads them on startup
+- [ ] **PKG-03**: Tool handles a missing or corrupt config file gracefully (starts cleanly instead of crashing)
+
+### Trigger Engine
+
+- [ ] **TRIG-01**: User can assign a per-binding modifier (Ctrl/Alt/Shift) + numpad-key combination as a binding's trigger
+- [ ] **TRIG-02**: A binding's trigger fires while another application is focused (global background operation)
+- [ ] **TRIG-03**: Triggers work correctly regardless of NumLock state
+- [ ] **TRIG-04**: A triggered binding runs its sequence exactly once per press (key auto-repeat suppressed; re-trigger ignored while a sequence is running)
+
+### Safety
+
+- [ ] **SAFE-01**: User can press a global panic key that immediately aborts any running sequence, including during a wait/delay step
+
+### Bindings Management
+
+- [ ] **BIND-01**: User can view a list of all bindings showing trigger combo, name, and step count
+- [ ] **BIND-02**: User can add a new binding
+- [ ] **BIND-03**: User can edit an existing binding
+- [ ] **BIND-04**: User can delete a binding
+- [ ] **BIND-05**: User can give each binding a name/label
+- [ ] **BIND-06**: Tool warns or rejects a new binding whose trigger duplicates an existing binding's trigger
+- [ ] **BIND-07**: Tool runs in the system tray with a popup window to manage bindings (open/exit, restore on click)
+
+### Step Builder
+
+- [ ] **STEP-01**: User can build an ordered step sequence for a binding (add, insert, delete, move up, move down)
+- [ ] **STEP-02**: User can enable/disable individual steps without deleting them (disabled steps are skipped at run time)
+- [ ] **STEP-03**: User can dry-run a binding's sequence from the editor without firing its hotkey
+- [ ] **STEP-04**: When a step fails, the tool reports which step failed and why
+
+### Action Steps
+
+- [ ] **ACT-01**: Step type — mouse click (left / right / double) at a specified screen coordinate
+- [ ] **ACT-02**: User can capture a click coordinate via an on-screen hotkey (point at target, press capture key → records X,Y), see the captured value, and re-capture it in place
+- [ ] **ACT-03**: Step type — type a text string
+- [ ] **ACT-04**: Step type — press a key or key combination (e.g. Enter, Tab, Ctrl+S)
+- [ ] **ACT-05**: Step type — wait/delay for a configurable number of milliseconds, with the panic key remaining responsive during the wait
+
+### Image Click
+
+- [ ] **IMG-01**: Step type — locate a user-supplied PNG template on screen and click it
+- [ ] **IMG-02**: If the target image is not found, the step fails immediately and aborts the sequence (never clicks a best-guess location)
+- [ ] **IMG-03**: User can set a per-step image match tolerance / similarity threshold
+- [ ] **IMG-04**: User can optionally restrict an image-click step's search to a region (X, Y, W, H)
+
+### Feedback
+
+- [ ] **UI-01**: The tray icon/tooltip indicates when a sequence is actively running
+
+## v2 Requirements
+
+Deferred to a future release. Tracked but not in the current roadmap.
+
+### Deferred Capabilities
+
+- **REC-01**: Record live mouse/keyboard actions into a sequence
+- **MOV-01**: Mouse move, click-and-drag, and scroll-wheel step types
+- **RUN-01**: Repeat-N-times and loop-until-stopped run modes
+- **SNIP-01**: Built-in screen-region snipping tool to capture target PNGs in-app
+- **ARM-01**: Arm/disarm master toggle (in addition to the panic key)
+
+## Out of Scope
+
+Explicitly excluded. Documented to prevent scope creep.
+
+| Feature | Reason |
+|---------|--------|
+| "Click last known location" fallback on image no-match | Violates the hard reliability rule — a wrong click corrupts a test run; fail-immediately is mandatory |
+| Bare numpad triggers (no modifier) | Clobbers normal numpad typing; NumLock ambiguity makes them fragile |
+| Conditional logic / branching / variables | Turns a hotkey tool into a scripting environment — massive scope and testing burden |
+| Cloud sync / accounts / telemetry | Network egress on a locked-down corporate box is a non-starter; contradicts portability |
+| Scheduling / run-at-time triggers | Different problem domain; unattended input automation is high-risk |
+| Cross-platform (macOS / Linux) | Target is Windows 10 Enterprise 2016 LTSB only |
+| Admin/elevation to drive elevated apps | Must run as a standard user; UIPI blocks input to higher-integrity windows without signed UIAccess |
+
+## Traceability
+
+Which phases cover which requirements. **Populated during roadmap creation.**
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| PKG-01 | TBD | Pending |
+| PKG-02 | TBD | Pending |
+| PKG-03 | TBD | Pending |
+| TRIG-01 | TBD | Pending |
+| TRIG-02 | TBD | Pending |
+| TRIG-03 | TBD | Pending |
+| TRIG-04 | TBD | Pending |
+| SAFE-01 | TBD | Pending |
+| BIND-01 | TBD | Pending |
+| BIND-02 | TBD | Pending |
+| BIND-03 | TBD | Pending |
+| BIND-04 | TBD | Pending |
+| BIND-05 | TBD | Pending |
+| BIND-06 | TBD | Pending |
+| BIND-07 | TBD | Pending |
+| STEP-01 | TBD | Pending |
+| STEP-02 | TBD | Pending |
+| STEP-03 | TBD | Pending |
+| STEP-04 | TBD | Pending |
+| ACT-01 | TBD | Pending |
+| ACT-02 | TBD | Pending |
+| ACT-03 | TBD | Pending |
+| ACT-04 | TBD | Pending |
+| ACT-05 | TBD | Pending |
+| IMG-01 | TBD | Pending |
+| IMG-02 | TBD | Pending |
+| IMG-03 | TBD | Pending |
+| IMG-04 | TBD | Pending |
+| UI-01 | TBD | Pending |
+
+**Coverage:**
+- v1 requirements: 29 total
+- Mapped to phases: 0 (pending roadmap)
+- Unmapped: 29 ⚠️ (resolved during roadmap creation)
+
+---
+*Requirements defined: 2026-05-18*
+*Last updated: 2026-05-18 after initial definition*
