@@ -1,0 +1,141 @@
+# Roadmap: WinMouse
+
+## Overview
+
+WinMouse goes from "can an unsigned portable `.exe` even launch on the locked-down Win10 Enterprise 2016 LTSB target" to "a tester binds modifier+numpad hotkeys to deterministic input sequences — including reliable image-clicks — that fire while any other app is focused, with one panic key and nothing to install." The journey is dependency-driven, not feature-driven: a Phase 0 environmental spike gates the entire roadmap; the fast-hook threading spine is proven in isolation before anything hardens around it; the input injector is built as a leaf before the steps that depend on it; image-click is quarantined as its own high-risk phase behind a stable engine; and the UI comes last as a pure consumer of a stable model and engine.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (0, 1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 0: Feasibility Spike** - Prove an unsigned portable `.exe` launches and coordinates round-trip on the real locked-down Win10 1607 LTSB target
+- [ ] **Phase 1: Foundation** - Portable build pipeline, DPI bootstrap, atomic config store beside the `.exe`
+- [ ] **Phase 2: Hook Engine** - Fast-hook trigger detection, NumLock-safe matching, run-once, global panic key
+- [ ] **Phase 3: Input Injection** - SendInput scancode keyboard / virtual-desktop mouse, feedback-loop guard proven
+- [ ] **Phase 4: Sequence Engine** - Step execution (click/type/delay) with cooperative mid-sequence abort
+- [ ] **Phase 5: Image-Click & Capture** - Template matching with strict threshold, abort-on-miss, coordinate capture, failure reporting
+- [ ] **Phase 6: UI** - Tray, bindings CRUD window, step builder, dry-run, running indicator
+
+## Phase Details
+
+### Phase 0: Feasibility Spike
+**Goal**: Confirm, on the real (or accurately cloned) locked-down Win10 Enterprise 2016 LTSB build-14393 image, that the chosen stack can launch and place coordinates correctly — before any feature work begins. This phase gates the entire roadmap.
+**Depends on**: Nothing (first phase)
+**Requirements**: PKG-01
+**Success Criteria** (what must be TRUE):
+  1. A hello-world AHK-compiled `.exe` (or the confirmed Go fallback) launches from a USB / Downloads path with Mark-of-the-Web intact, as a standard user with no admin, under the target's AppLocker / SmartScreen / AV
+  2. The DPI-awareness API actually available on build 14393 is identified, and a `GetCursorPos` → `SendInput` round-trip lands on target at the display's real scaling using that API path
+  3. The AHK-vs-Go Go/No-Go decision is recorded as a PROJECT.md key decision, with a documented escape path (MotW unblock, IT allow-rule, or signing) if the portable exe is blocked
+  4. The UIPI boundary (cannot drive elevated/admin windows as a standard user) is documented as a permanent product constraint with the intended user-facing message
+**Plans**: TBD
+
+Plans:
+- [ ] 00-01: TBD
+
+### Phase 1: Foundation
+**Goal**: Establish the substrate every later phase sits on — a reproducible single-command portable build, DPI awareness declared at process startup before any coordinate/window call, and a config store that resolves beside the `.exe` and survives crashes and bad files.
+**Depends on**: Phase 0
+**Requirements**: PKG-02, PKG-03
+**Success Criteria** (what must be TRUE):
+  1. A one-command `build.bat` produces a single self-contained `.exe` (correct v2 base, no external dependency) that runs on the target with no installer and no preinstalled runtime
+  2. DPI awareness is set at process startup (using the API path confirmed in Phase 0) before any window or coordinate API is called
+  3. The tool reads and writes its config file resolved from the executable's own directory (never the working directory), so bindings persist when launched from USB, a shortcut, or the Run dialog
+  4. A missing config file starts the tool cleanly with empty defaults; a corrupt config file is preserved (not overwritten) and the tool starts cleanly with a surfaced error instead of crashing
+  5. Config writes are atomic (temp file + rename) and a read-only config location fails with a clear message rather than silently losing bindings
+**Plans**: TBD
+
+Plans:
+- [ ] 01-01: TBD
+
+### Phase 2: Hook Engine
+**Goal**: Build and harden the product's spine in isolation — a `WH_KEYBOARD_LL` hook on a dedicated thread that detects modifier+numpad triggers and the panic key fast enough never to be silently dropped, fires while any other app is focused, and behaves correctly regardless of NumLock state.
+**Depends on**: Phase 1
+**Requirements**: TRIG-01, TRIG-02, TRIG-03, TRIG-04, SAFE-01
+**Success Criteria** (what must be TRUE):
+  1. A modifier (Ctrl/Alt/Shift) + numpad-key combo fires its binding while a different application is focused; bare numpad keys (no modifier) pass through to the focused app untouched
+  2. A trigger fires correctly with NumLock both on and off (matching is by scancode + extended-key flag, never vkCode alone)
+  3. A held trigger key fires its binding exactly once (auto-repeat suppressed); a re-press while a sequence is already running is ignored (single-flight gate)
+  4. Pressing the global panic key sets the abort signal synchronously inside the hook callback — independent of whatever the worker is doing — and swallows the key
+  5. Hotkeys and the panic key still fire after 30 minutes of sustained triggering and during a long running sequence; a silently dropped hook is auto-detected, re-armed, and surfaced as a visible "hooks lost" tray state
+**Plans**: TBD
+
+Plans:
+- [ ] 02-01: TBD
+
+### Phase 3: Input Injection
+**Goal**: Build the single input-synthesis chokepoint as a leaf component before any step type depends on it — `SendInput` with scancode keyboard (including the `0xE0` extended-key prefix) and absolute virtual-desktop mouse, with the self-injection sentinel that closes the hook feedback loop verified end-to-end against Phase 2.
+**Depends on**: Phase 2
+**Requirements**: ACT-04
+**Success Criteria** (what must be TRUE):
+  1. A "press a key or key combination" step (e.g. Enter, Tab, Ctrl+S) is delivered correctly to the focused application via scancode `SendInput`, including extended keys
+  2. Every injected event carries a `dwExtraInfo` sentinel and the Phase 2 hook ignores sentinel-tagged events — verified end-to-end: injecting a key that collides with a trigger does not re-trigger the hook (feedback loop closed)
+  3. Any abort path guarantees every modifier the injector pressed is released (no stuck Ctrl/Alt/Shift afterward)
+  4. Absolute mouse positioning uses `MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK` with 0–65535 virtual-desktop normalization so it is correct across multiple monitors
+**Plans**: TBD
+
+Plans:
+- [ ] 03-01: TBD
+
+### Phase 4: Sequence Engine
+**Goal**: Wire the hook (Phase 2) and injector (Phase 3) into a working trigger-to-completion path that runs an ordered typed step list and can be preempted by the panic key mid-sequence — proving the cooperative-abort design before the execution path is locked in.
+**Depends on**: Phase 3
+**Requirements**: ACT-01, ACT-03, ACT-05
+**Success Criteria** (what must be TRUE):
+  1. A triggered binding runs its ordered step list top to bottom exactly once, executing mouse-click (left/right/double at a screen coordinate), type-text, and wait/delay steps
+  2. The wait/delay step waits a configurable number of milliseconds via an interruptible wait (never a blocking sleep), and the panic key remains responsive during the wait
+  3. The abort signal is checked before every step and inside every wait; pressing panic during the worst-case sequence (tight click loop or long delay) stops it within acceptable latency
+  4. After an aborted sequence no modifier keys are left stuck, and the single-flight gate clears so the next trigger works
+**Plans**: TBD
+
+Plans:
+- [ ] 04-01: TBD
+
+### Phase 5: Image-Click & Capture
+**Goal**: Deliver the product's headline QA-reliability differentiator as an isolated high-risk phase behind the stable engine — locate a user-supplied PNG and click it, or abort the sequence rather than ever click the wrong place — plus the on-screen coordinate-capture affordance that shares the same coordinate space.
+**Depends on**: Phase 4
+**Requirements**: ACT-02, IMG-01, IMG-02, IMG-03, IMG-04, STEP-04
+**Success Criteria** (what must be TRUE):
+  1. An image-click step captures the screen once, template-matches a user-supplied PNG once, and clicks the matched region's anchor — no retry loop
+  2. When the target image is absent, the step fails immediately and aborts the sequence; it never clicks a best-guess location
+  3. When two regions match similarly (runner-up score within the ambiguity margin), the step treats it as not-confidently-found and aborts rather than clicking
+  4. The per-step match tolerance / similarity threshold is user-settable, an image-click step's search can optionally be restricted to an X,Y,W,H region, and on any step failure the tool reports which step failed and why (including match score + runner-up score for image steps)
+  5. The on-screen coordinate-capture hotkey records the virtual-desktop X,Y (same coordinate space as injection, verified by capture→inject round-trip at the target display scaling) into the step being edited
+**Plans**: TBD
+
+Plans:
+- [ ] 05-01: TBD
+
+### Phase 6: UI
+**Goal**: Build the tray and bindings-management UI last, as a pure consumer of the stable model (Phase 1), engine (Phase 4), and image-click (Phase 5) — so UI-thread logic can never leak into the hook/worker contracts.
+**Depends on**: Phase 5
+**Requirements**: BIND-01, BIND-02, BIND-03, BIND-04, BIND-05, BIND-06, BIND-07, STEP-01, STEP-02, STEP-03, UI-01
+**Success Criteria** (what must be TRUE):
+  1. The tool runs in the system tray with a popup window; the user can view a list of all bindings showing trigger combo, name, and step count, and can add, edit, delete, and name/label bindings (CRUD), with changes persisted via the config store
+  2. The user can build an ordered step sequence for a binding (add, insert, delete, move up, move down) and enable/disable individual steps without deleting them (disabled steps are skipped at run time)
+  3. Saving a new binding whose trigger duplicates an existing binding's trigger is warned about or rejected
+  4. The user can dry-run a binding's sequence from the editor without firing its hotkey, and a failed step's index + reason is shown
+  5. The tray icon/tooltip visibly changes while a sequence is actively running (and shows aborted/hooks-lost states)
+**Plans**: TBD
+**UI hint**: yes
+
+Plans:
+- [ ] 06-01: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 0. Feasibility Spike | 0/TBD | Not started | - |
+| 1. Foundation | 0/TBD | Not started | - |
+| 2. Hook Engine | 0/TBD | Not started | - |
+| 3. Input Injection | 0/TBD | Not started | - |
+| 4. Sequence Engine | 0/TBD | Not started | - |
+| 5. Image-Click & Capture | 0/TBD | Not started | - |
+| 6. UI | 0/TBD | Not started | - |

@@ -92,41 +92,50 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PKG-01 | TBD | Pending |
-| PKG-02 | TBD | Pending |
-| PKG-03 | TBD | Pending |
-| TRIG-01 | TBD | Pending |
-| TRIG-02 | TBD | Pending |
-| TRIG-03 | TBD | Pending |
-| TRIG-04 | TBD | Pending |
-| SAFE-01 | TBD | Pending |
-| BIND-01 | TBD | Pending |
-| BIND-02 | TBD | Pending |
-| BIND-03 | TBD | Pending |
-| BIND-04 | TBD | Pending |
-| BIND-05 | TBD | Pending |
-| BIND-06 | TBD | Pending |
-| BIND-07 | TBD | Pending |
-| STEP-01 | TBD | Pending |
-| STEP-02 | TBD | Pending |
-| STEP-03 | TBD | Pending |
-| STEP-04 | TBD | Pending |
-| ACT-01 | TBD | Pending |
-| ACT-02 | TBD | Pending |
-| ACT-03 | TBD | Pending |
-| ACT-04 | TBD | Pending |
-| ACT-05 | TBD | Pending |
-| IMG-01 | TBD | Pending |
-| IMG-02 | TBD | Pending |
-| IMG-03 | TBD | Pending |
-| IMG-04 | TBD | Pending |
-| UI-01 | TBD | Pending |
+| PKG-01 | Phase 0 | Pending |
+| PKG-02 | Phase 1 | Pending |
+| PKG-03 | Phase 1 | Pending |
+| TRIG-01 | Phase 2 | Pending |
+| TRIG-02 | Phase 2 | Pending |
+| TRIG-03 | Phase 2 | Pending |
+| TRIG-04 | Phase 2 | Pending |
+| SAFE-01 | Phase 2 | Pending |
+| BIND-01 | Phase 6 | Pending |
+| BIND-02 | Phase 6 | Pending |
+| BIND-03 | Phase 6 | Pending |
+| BIND-04 | Phase 6 | Pending |
+| BIND-05 | Phase 6 | Pending |
+| BIND-06 | Phase 6 | Pending |
+| BIND-07 | Phase 6 | Pending |
+| STEP-01 | Phase 6 | Pending |
+| STEP-02 | Phase 6 | Pending |
+| STEP-03 | Phase 6 | Pending |
+| STEP-04 | Phase 5 | Pending |
+| ACT-01 | Phase 4 | Pending |
+| ACT-02 | Phase 5 | Pending |
+| ACT-03 | Phase 4 | Pending |
+| ACT-04 | Phase 3 | Pending |
+| ACT-05 | Phase 4 | Pending |
+| IMG-01 | Phase 5 | Pending |
+| IMG-02 | Phase 5 | Pending |
+| IMG-03 | Phase 5 | Pending |
+| IMG-04 | Phase 5 | Pending |
+| UI-01 | Phase 6 | Pending |
 
 **Coverage:**
 - v1 requirements: 29 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 29 ⚠️ (resolved during roadmap creation)
+- Mapped to phases: 29 ✓
+- Unmapped: 0
+
+**Per-phase distribution:**
+- Phase 0 (Feasibility Spike): PKG-01 — 1
+- Phase 1 (Foundation): PKG-02, PKG-03 — 2
+- Phase 2 (Hook Engine): TRIG-01, TRIG-02, TRIG-03, TRIG-04, SAFE-01 — 5
+- Phase 3 (Input Injection): ACT-04 — 1
+- Phase 4 (Sequence Engine): ACT-01, ACT-03, ACT-05 — 3
+- Phase 5 (Image-Click & Capture): ACT-02, IMG-01, IMG-02, IMG-03, IMG-04, STEP-04 — 6
+- Phase 6 (UI): BIND-01..07, STEP-01, STEP-02, STEP-03, UI-01 — 11
 
 ---
 *Requirements defined: 2026-05-18*
-*Last updated: 2026-05-18 after initial definition*
+*Last updated: 2026-05-18 after roadmap creation (traceability mapped, 29/29 covered)*
