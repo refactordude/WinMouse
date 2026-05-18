@@ -1,0 +1,8 @@
+# Operator-built artifacts -- the exe is built on a Windows build box by an
+# operator (build.bat) and is NEVER committed. The repo ships source + scripts
+# + protocol only; the binary is produced and verified off-repo.
+WinMouse-spike.exe
+*.exe
+
+# AHK / Ahk2Exe build noise
+*.bin
