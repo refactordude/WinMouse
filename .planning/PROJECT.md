@@ -1,0 +1,110 @@
+# WinMouse
+
+## What This Is
+
+WinMouse is a portable Windows background utility for QA / software-testing automation.
+It lets a tester bind ordered sequences of mouse clicks, keystrokes, typed text,
+image-based clicks, and timed delays to numpad-based hotkey combinations, then fire
+them with one keypress while working inside any other application. It targets a
+locked-down Windows 10 Enterprise 2016 LTSB machine and ships as a single
+self-contained `.exe` with a config file beside it — no installer, no admin.
+
+## Core Value
+
+Trigger a reliable, pre-built input sequence with a single numpad hotkey while
+another application is focused — with nothing to install and no admin rights.
+
+## Requirements
+
+### Validated
+
+<!-- Shipped and confirmed valuable. -->
+
+(None yet — ship to validate)
+
+### Active
+
+<!-- Current scope. Building toward these. All are hypotheses until shipped. -->
+
+- [ ] User can bind a sequence to a per-binding modifier (Ctrl/Alt/Shift) + numpad-key combination
+- [ ] Triggers fire while other applications are focused (global background operation)
+- [ ] User can build/edit an ordered step sequence in a step-builder UI
+- [ ] Step type: mouse click (left / right / double) at a captured screen coordinate
+- [ ] User can capture a click position via on-screen hotkey (point at target, press capture key → records X,Y)
+- [ ] Step type: type a text string
+- [ ] Step type: press a key or key combo (e.g. Enter, Tab, Ctrl+S)
+- [ ] Step type: wait / delay for a configurable number of milliseconds
+- [ ] Step type: image-click — locate a user-supplied PNG on screen and click it
+- [ ] Image-click fails the sequence immediately if the target image is not on screen (no false clicks)
+- [ ] A triggered binding runs its sequence exactly once per press
+- [ ] A global panic key instantly aborts any running sequence
+- [ ] System-tray app with a popup window to view, add, edit, and delete bindings
+- [ ] Bindings persist to a config file stored beside the `.exe` and reload on startup
+- [ ] Delivered as a single self-contained `.exe` (runtime bundled) + sidecar config file, no installer, runs as standard user
+
+### Out of Scope
+
+<!-- Explicit boundaries. Includes reasoning to prevent re-adding. -->
+
+- Recording live mouse/keyboard actions — v1 builds steps manually for determinism; recording deferred to a later version
+- Mouse move / click-and-drag / scroll-wheel steps — deferred to v2 to keep v1 focused
+- Repeat-N-times / loop-until-stopped run modes — v1 runs once per press; repetition deferred
+- Built-in screen-region snipping tool — v1 uses user-supplied PNG files; in-app capture deferred
+- Arm/disarm master toggle — v1 relies on the panic key only
+- Cross-platform (macOS / Linux) — target is Windows 10 Enterprise 2016 LTSB only
+- Requiring admin / UAC elevation — must run as a standard user on a locked-down machine
+- Installer or pre-installed framework dependency (.NET / Python) — must be portable, runtime bundled in the `.exe`
+
+## Context
+
+- **Target OS:** Windows 10 Enterprise 2016 LTSB — an older long-term servicing branch
+  (≈Windows 10 1607-era APIs); no guarantee of a modern .NET/Python runtime being present.
+- **Use case:** QA / software testing — replaying deterministic interaction sequences
+  against applications under test.
+- **Locked-down corporate environment:** standard-user only, no software installs allowed;
+  the whole tool must be copyable between machines and just run.
+- **"Reliable" is a hard expectation for image-click:** a wrong click is worse than no
+  click, so a missing target aborts the sequence rather than clicking somewhere else.
+- **Numpad coexistence:** numpad triggers must not clobber normal numpad typing — the
+  per-binding modifier requirement addresses this; NumLock-state handling is a known
+  implementation concern for downstream phases.
+
+## Constraints
+
+- **Compatibility**: Runs on Windows 10 Enterprise 2016 LTSB as a standard user — no admin, no installer, no pre-installed runtime — because the deployment target is a locked-down corporate machine.
+- **Tech stack**: Single portable `.exe` with the runtime bundled, plus one sidecar config file — because the whole tool is copied between machines and "just run."
+- **Behavior**: Global low-level keyboard/mouse hooks so triggers and the panic key work while any other app is focused — because it must operate in the background during testing.
+- **Reliability**: Image-template matching must be robust enough for QA use, and abort (not mis-click) when the target is absent — because false input corrupts test runs.
+- **Performance**: Light enough background footprint to stay running continuously — because testers leave it armed all day.
+
+## Key Decisions
+
+<!-- Decisions that constrain future work. Add throughout project lifecycle. -->
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Trigger = per-binding modifier (Ctrl/Alt/Shift) + numpad key | Maximum combination freedom; avoids clobbering normal numpad typing | — Pending |
+| Manual step builder; no live recording in v1 | Simpler and deterministic for QA; recording deferred | — Pending |
+| Image-click uses user-supplied PNG; fail immediately on no-match | Reliability over convenience; no built-in snipper in v1 | — Pending |
+| Single self-contained `.exe` + sidecar config, runtime bundled, no admin | Locked-down LTSB portability requirement | — Pending |
+| Run once per trigger press; safety via global panic key only | Keeps v1 scope tight while staying safe | — Pending |
+
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
+---
+*Last updated: 2026-05-18 after initialization*
