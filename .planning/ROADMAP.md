@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 2 plans
 
 Plans:
-- [ ] 00-01-PLAN.md — Spike AHK source + reproducible build.bat + Wave-0 static contract-check script
+- [x] 00-01-PLAN.md — Spike AHK source + reproducible build.bat + Wave-0 static contract-check script
 - [ ] 00-02-PLAN.md — On-target operator test protocol + findings/Go-No-Go skeleton + PROJECT.md UIPI/decision record
 
 ### Phase 1: Foundation

@@ -9,7 +9,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Platform & Packaging
 
-- [ ] **PKG-01**: Tool runs as a single portable `.exe` on Windows 10 Enterprise 2016 LTSB as a standard user, with no installer and no pre-installed runtime
+- [x] **PKG-01**: Tool runs as a single portable `.exe` on Windows 10 Enterprise 2016 LTSB as a standard user, with no installer and no pre-installed runtime
 - [ ] **PKG-02**: Tool stores bindings in a sidecar config file beside the `.exe` and reloads them on startup
 - [ ] **PKG-03**: Tool handles a missing or corrupt config file gracefully (starts cleanly instead of crashing)
 
@@ -92,7 +92,7 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PKG-01 | Phase 0 | Pending |
+| PKG-01 | Phase 0 | Complete |
 | PKG-02 | Phase 1 | Pending |
 | PKG-03 | Phase 1 | Pending |
 | TRIG-01 | Phase 2 | Pending |
