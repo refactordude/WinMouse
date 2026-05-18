@@ -31,10 +31,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. The DPI-awareness API actually available on build 14393 is identified, and a `GetCursorPos` → `SendInput` round-trip lands on target at the display's real scaling using that API path
   3. The AHK-vs-Go Go/No-Go decision is recorded as a PROJECT.md key decision, with a documented escape path (MotW unblock, IT allow-rule, or signing) if the portable exe is blocked
   4. The UIPI boundary (cannot drive elevated/admin windows as a standard user) is documented as a permanent product constraint with the intended user-facing message
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 00-01: TBD
+- [ ] 00-01-PLAN.md — Spike AHK source + reproducible build.bat + Wave-0 static contract-check script
+- [ ] 00-02-PLAN.md — On-target operator test protocol + findings/Go-No-Go skeleton + PROJECT.md UIPI/decision record
 
 ### Phase 1: Foundation
 **Goal**: Establish the substrate every later phase sits on — a reproducible single-command portable build, DPI awareness declared at process startup before any coordinate/window call, and a config store that resolves beside the `.exe` and survives crashes and bad files.
