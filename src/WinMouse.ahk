@@ -211,17 +211,53 @@ BackupCorrupt(path, err) {
            "WinMouse — config error", 0x10)
 }
 
-; --- SaveConfig: STUB ONLY this plan ---------------------------------------
-;  The atomic write (temp file in the same dir + MoveFileExW
-;  MOVEFILE_REPLACE_EXISTING) and the read-only loud-fail MsgBox are
-;  implemented in Plan 01-03 (same file, next wave). Defined here so the
-;  contract surface exists and so the startup region demonstrably NEVER
-;  calls it -- the lazy-write invariant the gate's structural check enforces.
-;  It MUST remain defined-but-uncalled until Plan 03 fills it; no caller
-;  changes when Plan 03 implements the body.
+; --- SaveConfig: atomic temp+MoveFileExW replace + read-only loud-fail ------
+;  The genuine atomic same-volume replace (RESEARCH NOTE 2 / Pitfall 2):
+;    1. Write a NEW temp file in the SAME directory as the config
+;       (A_ScriptDir -- same volume, so the rename is a true atomic
+;       metadata swap; a temp in the OS scratch/temp area could sit on a
+;       different volume -> MoveFileExW silently degrades to non-atomic
+;       copy+delete, so the scratch-area form is deliberately NOT used).
+;       The temp name uses A_NowUTC + the PID so concurrent/leftover temps
+;       never collide and an orphan is obviously a stray temp.
+;    2. FileOpen(tmp,"w") throws OSError BEFORE any destructive step on a
+;       read-only / write-protected / locked location -> caught -> a LOUD
+;       modal MsgBox naming the path + the reason; the live config is
+;       UNTOUCHED; return false. Bindings are NEVER silently lost (SC-5);
+;       the tool keeps running (CONTEXT.md: "does not refuse to launch").
+;    3. Commit with DllCall("MoveFileExW", ..., "UInt", 0x1)
+;       (MOVEFILE_REPLACE_EXISTING) -- a single OS-level atomic rename that
+;       replaces the live config with no intermediate non-existence.
+;       The AHK built-in move-with-overwrite is delete-then-move (non-
+;       atomic; a crash mid-replace destroys the config -- the exact SC-5
+;       data-loss) and is deliberately NOT used on the commit path.
+;  Serialize with JSON.Dump(Cfg, true) -- `true` is the BOOLEAN pretty flag;
+;  cJson v2 has NO indent-width argument (RESEARCH NOTE 1 / Pitfall 6).
+;  Still defined-but-uncalled by the startup region (lazy-write invariant);
+;  the first disk write is the first explicit later-phase save action.
 SaveConfig(path) {
-    ; STUB -- atomic write (temp + MoveFileExW REPLACE) + read-only loud-fail
-    ; is implemented in Plan 01-03. Defined here so the contract exists and
-    ; the startup region demonstrably never calls it (lazy-write invariant).
-    throw Error("SaveConfig not implemented until Plan 01-03")
+    global Cfg
+    dir := A_ScriptDir
+    tmp := dir "\winmouse.config." A_NowUTC "." DllCall("GetCurrentProcessId","UInt") ".tmp"
+    try {
+        f := FileOpen(tmp, "w", "UTF-8")          ; OSError here = read-only/denied
+        f.Write(JSON.Dump(Cfg, true))             ; pretty := true (BOOLEAN; no indent arg)
+        f.Close()
+    } catch as e {
+        MsgBox("WinMouse: could not save settings.`n`nLocation:`n" path
+             . "`n`nReason: " e.Message
+             . "`n`nThe folder may be read-only (USB write-protect / locked path)."
+             . " Your bindings were NOT saved.",
+               "WinMouse — save failed", 0x10)
+        try FileDelete(tmp)                        ; best-effort temp cleanup
+        return false
+    }
+    if !DllCall("MoveFileExW", "WStr", tmp, "WStr", path, "UInt", 0x1) {  ; REPLACE_EXISTING
+        err := OSError()
+        try FileDelete(tmp)
+        MsgBox("WinMouse: could not finalize the settings file (atomic replace failed).`n`n"
+             . path "`n`nReason: " err.Message, "WinMouse — save failed", 0x10)
+        return false
+    }
+    return true
 }
