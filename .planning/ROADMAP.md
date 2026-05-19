@@ -52,7 +52,7 @@ Plans:
 Plans:
 - [x] 01-01-PLAN.md — Wave 0 substrate: vendor cJson.ahk 2.1.0 Dist + static gate + operator protocol
 - [x] 01-02-PLAN.md — src/WinMouse.ahk DPI-first bootstrap + lazy LoadConfig/corrupt-preserve + evolved build.bat
-- [ ] 01-03-PLAN.md — atomic SaveConfig (MoveFileExW REPLACE) + read-only loud-fail + finalize gate
+- [x] 01-03-PLAN.md — atomic SaveConfig (MoveFileExW REPLACE) + read-only loud-fail + finalize gate
 
 ### Phase 2: Hook Engine
 **Goal**: Build and harden the product's spine in isolation — a `WH_KEYBOARD_LL` hook on a dedicated thread that detects modifier+numpad triggers and the panic key fast enough never to be silently dropped, fires while any other app is focused, and behaves correctly regardless of NumLock state.
