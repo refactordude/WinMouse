@@ -17,9 +17,12 @@
 #
 #  Anchoring discipline (Phase 0 lesson): every assertion anchors to an
 #  EXECUTABLE AHK line, never to free prose, to avoid false-fail on correct
-#  source. Checks that target src/WinMouse.ahk / the evolved build.bat are
-#  EXPECTED-RED until Wave 1/2 writes them -- checks 1-3 (this plan's own
-#  artifacts) MUST pass now.
+#  source.
+#
+#  As of Plan 01-03 (Wave 3, the LAST Phase-1 wave) all of checks 1-11 MUST
+#  PASS; there are no EXPECTED-RED checks remaining for Phase 1. The atomic-
+#  save checks 8-9 were the last deferral and are now MANDATORY (the
+#  src/WinMouse.ahk SaveConfig atomic body landed in Plan 01-03).
 # ============================================================================
 set -euo pipefail
 
@@ -40,9 +43,8 @@ echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
 echo " Substitutes for an unavailable AHK v2 linter on the Linux box."
 echo " SC-1/SC-3/SC-4/SC-5 behavioral truth is operator-verified"
 echo " (human_needed) -- docs/PHASE1-TEST-PROTOCOL.md."
-echo " Checks 1-3 = this plan (Wave 0, MUST pass)."
-echo " Checks 4-11 = src/WinMouse.ahk / evolved build.bat"
-echo "             = EXPECTED RED until Wave 1/2 writes them."
+echo " As of Plan 01-03 (last Phase-1 wave) ALL checks 1-11 MUST"
+echo " PASS; there are no EXPECTED-RED checks remaining for Phase 1."
 echo "============================================================"
 
 # --- 1. cJson vendored single-file (this plan, Wave 0) ----------------------
@@ -75,10 +77,11 @@ else
 fi
 
 # ===========================================================================
-#  Checks 4-11 target src/WinMouse.ahk / the evolved build.bat. They are
-#  EXPECTED RED until Wave 1/2. Every $MAIN/$BUILD check is guarded with an
-#  existence test so this script does not abort under `set -e` before the
-#  source is written.
+#  Checks 4-11 target src/WinMouse.ahk / the evolved build.bat. As of Plan
+#  01-03 they are ALL MANDATORY (no wave deferral remains for Phase 1).
+#  Every $MAIN/$BUILD check is still guarded with an existence test so the
+#  script does not abort under `set -e` before reporting -- but a MISSING
+#  artifact now counts as a HARD failure, not an expected wave-RED.
 # ===========================================================================
 
 # --- 4. MAIN exists AND #Includes the vendored lib (Wave 1) ----------------
@@ -89,7 +92,7 @@ if [ -f "$MAIN" ]; then
         fail "4. $MAIN exists but does NOT #Include cJson.ahk"
     fi
 else
-    red "4. $MAIN absent -- #Include-cJson check EXPECTED RED until Wave 1"
+    red "4. $MAIN ABSENT -- required Phase-1 artifact missing (HARD failure as of Plan 01-03)"
 fi
 
 # --- 5. DPI block is the FIRST executable code (Wave 1) --------------------
@@ -121,7 +124,7 @@ if [ -f "$MAIN" ]; then
         fail "5. DPI block not first-executable / fallback order wrong (dpi=$dpi_ln cfg=$cfg_ln coord=$coord_ln ctx=$ctx_ln awa=$awa_ln dpa=$dpa_ln)"
     fi
 else
-    red "5. $MAIN absent -- DPI-first / fallback-order check EXPECTED RED until Wave 1"
+    red "5. $MAIN ABSENT -- required Phase-1 artifact missing (HARD failure as of Plan 01-03)"
 fi
 
 # --- 6. Config path from the exe dir, never the working dir (Wave 1) -------
@@ -133,7 +136,7 @@ if [ -f "$MAIN" ]; then
         fail "6. config not A_ScriptDir-anchored OR uses A_WorkingDir/A_InitialWorkingDir (PITFALLS P11)"
     fi
 else
-    red "6. $MAIN absent -- A_ScriptDir config-path check EXPECTED RED until Wave 1"
+    red "6. $MAIN ABSENT -- required Phase-1 artifact missing (HARD failure as of Plan 01-03)"
 fi
 
 # --- 7. Corrupt-backup contract (Wave 1) ----------------------------------
@@ -148,11 +151,13 @@ if [ -f "$MAIN" ]; then
         fail "7. corrupt-backup contract wrong (A_Now standalone / no A_NowUTC / no JSON.Load+catch)"
     fi
 else
-    red "7. $MAIN absent -- corrupt-backup contract check EXPECTED RED until Wave 1"
+    red "7. $MAIN ABSENT -- required Phase-1 artifact missing (HARD failure as of Plan 01-03)"
 fi
 
-# --- 8. Atomic write helper = MoveFileExW, NOT FileMove (Wave 2) ----------
+# --- 8. Atomic write helper = MoveFileExW, NOT FileMove (MANDATORY) -------
 # RESEARCH NOTE 2: FileMove(...,1) is delete-then-move (non-atomic) -> fails SC-5.
+# As of Plan 01-03 the SaveConfig atomic body has landed: this is MUST-PASS,
+# a missing $MAIN is a hard failure (no longer EXPECTED-RED).
 if [ -f "$MAIN" ]; then
     if grep -qF 'MoveFileExW' "$MAIN" \
        && grep -qE '0x1|MOVEFILE_REPLACE_EXISTING' "$MAIN" \
@@ -162,11 +167,12 @@ if [ -f "$MAIN" ]; then
         fail "8. atomic-write contract wrong (no MoveFileExW / no 0x1 / FileMove present -> SC-5 risk)"
     fi
 else
-    red "8. $MAIN absent -- MoveFileExW/no-FileMove check EXPECTED RED until Wave 2"
+    fail "8. $MAIN absent -- MoveFileExW/no-FileMove atomic-write contract (MANDATORY as of Plan 01-03)"
 fi
 
-# --- 9. Temp file in the exe's own dir, not %TEMP% (Wave 2) ---------------
+# --- 9. Temp file in the exe's own dir, not %TEMP% (MANDATORY) ------------
 # Cross-volume %TEMP% degrades MoveFileExW to non-atomic copy+delete.
+# As of Plan 01-03 this is MUST-PASS; a missing $MAIN is a hard failure.
 if [ -f "$MAIN" ]; then
     if grep -qF 'A_ScriptDir' "$MAIN" \
        && ! grep -qiE 'A_Temp|%TEMP%|EnvGet\("TEMP"\)' "$MAIN"; then
@@ -175,7 +181,7 @@ if [ -f "$MAIN" ]; then
         fail "9. temp not in A_ScriptDir OR uses %TEMP%/A_Temp (cross-volume -> non-atomic)"
     fi
 else
-    red "9. $MAIN absent -- temp-in-A_ScriptDir check EXPECTED RED until Wave 2"
+    fail "9. $MAIN absent -- temp-in-A_ScriptDir atomic-replace contract (MANDATORY as of Plan 01-03)"
 fi
 
 # --- 10. No static DPI/manifest directive (Wave 1/2) ----------------------
@@ -188,7 +194,7 @@ if [ -f "$MAIN" ]; then
         pass "10. no static Ahk2Exe dpiAware/manifest DPI directive (runtime probe can run)"
     fi
 else
-    red "10. $MAIN absent -- no-static-dpiAware check EXPECTED RED until Wave 1/2"
+    red "10. $MAIN ABSENT -- required Phase-1 artifact missing (HARD failure as of Plan 01-03)"
 fi
 
 # --- 11. build.bat evolved to emit WinMouse.exe (Wave 1/2) ----------------
@@ -203,7 +209,7 @@ else
     if [ -f "$BUILD" ]; then
         fail "11. build.bat present but not evolved to emit WinMouse.exe from WinMouse.ahk"
     else
-        red "11. build.bat absent -- WinMouse.exe emit check EXPECTED RED until Wave 1/2"
+        red "11. $BUILD ABSENT -- required Phase-1 artifact missing (HARD failure as of Plan 01-03)"
     fi
 fi
 
@@ -212,23 +218,25 @@ echo "Reminder: static green != on-target proof. SC-1/SC-3/SC-4/SC-5"
 echo "remain human_needed until the operator results template in"
 echo "docs/PHASE1-TEST-PROTOCOL.md is returned (Phase 0 precedent;"
 echo "static green is explicitly NOT the Phase-1 gate)."
+echo "As of Plan 01-03 all checks 1-11 MUST PASS; there are no"
+echo "EXPECTED-RED checks remaining for Phase 1 (Wave 3 is the last"
+echo "Phase-1 wave -- the atomic-save deferral 8-9 is now MANDATORY)."
+# As of Plan 01-03 nothing is legitimately deferred: any remaining RED is a
+# genuinely-missing artifact (src/WinMouse.ahk / build.bat absent) and is a
+# HARD failure, not a wave deferral.
 if [ "$expected_red" -gt 0 ]; then
-    echo "EXPECTED-RED this wave: $expected_red check(s) target src/WinMouse.ahk"
-    echo "/ the evolved build.bat (Wave 1/2 writes them). Checks 1-3 (Wave 0"
-    echo "artifacts: cJson vendor, operator protocol, gate banner) MUST pass."
+    echo "ERROR: $expected_red check(s) RED -- a required Phase-1 artifact is"
+    echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
+    echo "as of Plan 01-03; treating this as a hard failure."
 fi
-if [ "$fails" -eq 0 ]; then
-    if [ "$expected_red" -gt 0 ]; then
-        echo "RESULT: Wave-0 checks (1-3) PASS; $expected_red EXPECTED-RED until Wave 1/2."
-        # Non-zero so a green-light is impossible until Wave 1/2 lands the source.
-        exit 1
-    fi
-    echo "RESULT: ALL static checks PASS (Wave 1/2 source present)."
+if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
+    echo "RESULT: ALL static checks 1-11 PASS (Phase-1 static contract met;"
+    echo "behavioral SC-1/SC-3/SC-4/SC-5 stay human_needed -- not the gate)."
     exit 0
 else
-    echo "RESULT: $fails non-expected-red check(s) FAILED."
-    echo "NOTE: checks 4-11 are EXPECTED RED until Wave 1/2 delivers"
-    echo "src/WinMouse.ahk + the evolved build.bat. Checks 1-3 (this"
-    echo "plan's Wave-0 artifacts) MUST pass."
+    total=$((fails + expected_red))
+    echo "RESULT: $total check(s) FAILED (fails=$fails, missing-artifact=$expected_red)."
+    echo "No check is EXPECTED-RED for Phase 1 as of Plan 01-03 -- every"
+    echo "failure above is a genuine contract violation that must be fixed."
     exit 1
 fi
