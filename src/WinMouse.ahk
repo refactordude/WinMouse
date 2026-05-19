@@ -476,3 +476,31 @@ TriggerUpHandler(ThisHotkey) {
 }
 
 RegisterTriggers()
+
+; Pattern 2 (02-RESEARCH.md, verbatim). Always-armed swallowing panic.
+; RESEARCH NOTE 2 (resolved in 02-CONTEXT.md 2026-05-19): register BOTH
+; $Pause AND $CtrlBreak -- while Ctrl is held, Pause emits the CtrlBreak
+; keycode (KeyList.htm), so $CtrlBreak is REQUIRED for panic to fire with
+; Ctrl down. The inverse edge (Ctrl+NumLock impersonates Pause -> a
+; *spurious* abort) is ACCEPTED as documented behavior with NO extra
+; disambiguation guard: a spurious abort is fail-safe (only stops input,
+; never mis-clicks) and any scancode guard risks suppressing a REAL panic,
+; violating "panic must win unconditionally" (CLAUDE.md / 02-CONTEXT.md).
+; Non-~ hotkey => the key is swallowed whether or not a sequence is running
+; => "always armed, swallowed no-op when idle" is satisfied automatically.
+RegisterPanic() {
+    Hotkey "$Pause",     PanicHandler       ; always armed
+    Hotkey "$CtrlBreak", PanicHandler       ; Ctrl+Pause emits CtrlBreak (NOTE 2)
+}
+
+; HOOK-FIRED THREAD. Pattern 2, verbatim. The ONLY work: set the synchronous
+; global abort flag under Critical -1. The off-hook worker (Plan 02-03)
+; polls State.Abort between every step and inside/around bounded waits
+; (SAFE-01). NO blocking token here (gate check 17 enforces).
+PanicHandler(ThisHotkey) {
+    global State
+    Critical -1
+    State.Abort := true                     ; synchronous abort signal ONLY
+}
+
+RegisterPanic()
