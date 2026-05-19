@@ -314,6 +314,23 @@ fi
 # slow hook handler => the OS silently drops the WH_KEYBOARD_LL hook
 # (lowlevelkeyboardproc.md). TriggerUpHandler is itself a hook-fired
 # handler (the paired ' up' hotkey) so it is bound by the SAME discipline.
+#
+# WR-03 ROBUSTNESS (this is a Linux-side static substitute, no AHK parser,
+# so a perfect lexer is out of scope -- but the false-PASS surface is
+# reduced): BEFORE counting braces each line is sanitized -- double-quoted
+# string literals are blanked and the trailing AHK line comment (`;` ...)
+# is stripped -- so a brace inside a string ("a{b}") or a comment
+# (`; guard {flag}`) can no longer shift `depth` and truncate the scan
+# early (the dangerous false-PASS direction for a hook-discipline gate) or
+# over-capture into the next function (false-FAIL pulling WorkerTick's
+# legitimate Sleep in). The forbidden-token scan runs on the SAME
+# sanitized body so a token mentioned only in a comment is not a
+# false-FAIL. As a defence-in-depth ceiling the walk also HARD-STOPS if it
+# reaches a later top-level definition at column 0 (`<ident>(`) before
+# depth returns to 0 -- so a still-unbalanced body can never run away into
+# an adjacent function. CONSTRAINT made explicit: handler bodies MUST stay
+# brace-trivial (no `{`/`}` outside the sanitized-away strings/comments) --
+# relied upon, now also documented.
 if [ -f "$MAIN" ]; then
     forbidden='Sleep|Send|MsgBox|FileRead|FileOpen|FileAppend|JSON\.|KeyWait'
     handler_clean=1
@@ -323,13 +340,36 @@ if [ -f "$MAIN" ]; then
         [ -n "$start" ] || continue
         found_a_handler=1
         # Walk from the function's opening line, track brace depth, capture
-        # the body until depth returns to 0. awk over the line range.
-        body=$(awk -v s="$start" 'NR>=s {
-            n=gsub(/{/,"{"); m=gsub(/}/,"}");
-            depth+=n-m; print;
-            if (started && depth<=0) exit;
-            if (n>0) started=1;
-        }' "$MAIN")
+        # the body until depth returns to 0. Each line is SANITIZED first
+        # (blank "..." strings, strip the trailing `;` line comment) so only
+        # CODE braces move depth. A later column-0 `<ident>(` definition is
+        # a hard ceiling (defence-in-depth against an unbalanced run-away).
+        body=$(awk -v s="$start" '
+            function sanitize(line,   out) {
+                # Blank every double-quoted string literal (AHK has no raw
+                # apostrophe-string for `;`; "" escapes a quote but a
+                # blanked run is still brace-safe for depth counting).
+                out = ""
+                gsub(/"[^"]*"/, "\"\"", line)
+                # Strip the trailing line comment: a `;` that is at start of
+                # line or preceded by whitespace begins an AHK comment.
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            NR > s && started==0 { }
+            {
+                # Hard ceiling: a later top-level (column-0) definition
+                # `name(` means we ran past the handbody -- stop now.
+                if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
         if printf '%s\n' "$body" | grep -qE "($forbidden)"; then
             handler_clean=0
         fi
