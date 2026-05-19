@@ -266,6 +266,16 @@ SaveConfig(path) {
             throw OSError("short write: " written "/" StrLen(data)
                 . " chars (disk full / quota / write-protected media?)")
     } catch as e {
+        ; If FileOpen succeeded but f.Write/StrLen-check threw, control jumps
+        ; here WITHOUT f.Close() -- the OS handle on `tmp` is still open. On
+        ; Windows a FileDelete of an OPEN file is not guaranteed to take
+        ; effect, leaving a stray winmouse.config.<utc>.<pid>.tmp beside the
+        ; exe (clutters the portable folder; the test protocol explicitly
+        ; tells the operator to check for stray temps). Release the handle
+        ; FIRST. `f` may be unset if FileOpen itself threw -> IsSet guard;
+        ; the live config is never at risk (atomicity preserved).
+        if (IsSet(f))
+            try f.Close()
         MsgBox("WinMouse: could not save settings.`n`nLocation:`n" path
              . "`n`nReason: " e.Message
              . "`n`nThe folder may be read-only (USB write-protect / locked path)."
