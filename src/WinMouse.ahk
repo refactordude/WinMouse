@@ -380,22 +380,142 @@ PressKey(hk) {
 ; physical L/R side. Pitfall 6: one malformed binding must not abort all
 ; registration -> per-binding try/catch, accumulate diagnostics, surface
 ; ONCE via modal MsgBox (off-hook, at startup -- NOT in a hook handler).
-; Build the "$<mod>" literal prefix from the VALIDATED neutral modifier.
-; mod is proven (by the caller's guard) to be exactly one of "^" / "!" /
-; "+", so each branch can emit the modifier symbol as a LITERAL inside the
-; "$..." string. This is semantically identical to `"$" mod` but keeps the
-; $-force prefix AND the single neutral modifier symbol together as one
-; literal-leading "$^"/"$!"/"$+" token -- the canonical Pattern 1 shape
-; (02-RESEARCH.md illustrative `Hotkey "$^Numpad1", TriggerHandler`) and the
-; exact construct gate checks 13/15 anchor to (no ~, no *, exactly one
-; neutral L/R modifier). The numpad key NAME stays dynamic from Cfg.bindings.
-HkPrefix(mod) {
-    switch mod {
-        case "^": return "$^"
-        case "!": return "$!"
-        case "+": return "$+"
+; Phase 2.1 (RESEARCH NOTE 1 / Pattern 1): combination-aware $-prefix
+; builder. `mods` is the VALIDATED canonical-ordered ("^" before "!"
+; before "+") de-duplicated neutral set produced by ClassifyAndValidate
+; -- Win/#/~/* already rejected there, so this builder is STRUCTURALLY
+; incapable of emitting them. Emits a LITERAL "$"-leading token
+; ("$^"/"$!"/"$+"/"$^!"/"$^+"/"$!+"/"$^!+") so gate checks 13/15 stay
+; byte-identical (first symbol after $ is still [\^!+]) and check 21
+; anchors to the >=2-symbol forms. $ first = force the hook (Phase-2
+; convention). Defence-in-depth: re-validate the shape.
+;
+; Canonical generated-token shapes (the EXACT literal forms this builder
+; emits; gate checks 13/15 anchor to the single-modifier numpad shape,
+; check 21 to the >=2-symbol general shape; no ~, no *, no #):
+;   numpad  (>=1 mod): `Hotkey "$^Numpad1", TriggerHandler`   ($^ / $! / $+)
+;   general (>=2 mod): `Hotkey "$^!f", TriggerHandler`        ($^! / $^+ /
+;                       `Hotkey "$^!f up", TriggerUpHandler`    $!+ / $^!+)
+HkPrefix(mods) {
+    if (mods == "" || !RegExMatch(mods, "^\^?!?\+?$"))
+        throw ValueError("internal: invalid normalized modifier set '"
+            . (mods is String ? mods : "(non-string)") "'")
+    return "$" mods
+}
+
+; RESEARCH NOTE 2 / Pitfall 2: classify numpad by EXACT name-set
+; membership (NumpadOffAlias keys ∪ the 5 NumLock-independent names),
+; NEVER a loose Numpad? / substring match. The numpad ON name OR its
+; OFF alias both count as numpad. Single source of truth = the EXISTING
+; NumpadOffAlias map (no duplicated literal list drift).
+IsNumpadName(key) {
+    global NumpadOffAlias
+    if (NumpadOffAlias.Has(key))
+        return true
+    for onName, offName in NumpadOffAlias
+        if (key = offName)
+            return true
+    for _, n in ["NumpadDiv","NumpadMult","NumpadSub","NumpadAdd","NumpadEnter"]
+        if (key = n)
+            return true
+    return false
+}
+
+; Anchored general key names: a single letter, F1-F24, or a single
+; top-row digit (KeyList.htm: "b is B and 5 is 5"; Numpad5 is a
+; DIFFERENT name). Anchored regex so a top-row "1" is NEVER mis-routed
+; into the numpad branch and "Numpad1" is NEVER seen as general
+; (Pitfall 2).
+IsGeneralName(key) {
+    if !(key is String)
+        return false
+    return RegExMatch(key, "^[A-Za-z]$")
+        || RegExMatch(key, "^F([1-9]|1[0-9]|2[0-4])$")
+        || RegExMatch(key, "^[0-9]$")
+}
+
+; Phase 2.1 (Pattern 2 / Pitfalls 2,3,6). Reuses the EXISTING per-binding
+; try/catch -- throws ValueError, the existing catch accumulates `bad`,
+; the existing final MsgBox surfaces it ONCE (off-hook startup; NOT a
+; hook handler -- gate check 17/25 only scans the 3 hook handlers). The
+; classifier rejects BEFORE any Hotkey() call so a non-conforming binding
+; is NEVER registered and can never swallow a key from the focused app
+; (the locked universal anti-clobber guarantee). Returns {mods,key,kind}.
+ClassifyAndValidate(b, nm) {
+    ; --- (a) modifier source by precedence: mods[] > mod[] > mod string
+    if (b.Has("mods"))
+        raw := b["mods"]
+    else if (b.Has("mod"))
+        raw := b["mod"]
+    else
+        raw := ""
+    ; normalize to an iterable list of safe display strings (WR-01R)
+    toks := []
+    if (raw is Array) {
+        for el in raw
+            toks.Push((el is String || el is Number) ? String(el)
+                : "(invalid modifier element)")
+    } else if (raw is String) {
+        ; a string may be one or more concatenated symbols ("^", "^!")
+        ; OR a single word ("ctrl"). Split per-char ONLY if it is all
+        ; symbol chars; else treat as one word token.
+        if RegExMatch(raw, "^[\^!+#<>]+$")
+            loop parse raw
+                toks.Push(A_LoopField)
+        else
+            toks.Push(raw)
+    } else {
+        toks.Push("(invalid mod type)")
     }
-    throw ValueError("mod must be ^ ! or + (got '" mod "')")
+    ; --- (b)+(c)+(d) allow-list map + Win reject + DE-DUP into a set
+    set := Map()                       ; canonical symbol -> true (dedupe)
+    for md in toks {
+        switch StrLower(md) {
+            case "^","ctrl","control":       set["^"] := true
+            case "!","alt":                  set["!"] := true
+            case "+","shift":                set["+"] := true
+            case "#","win","lwin","rwin","<#",">#","#<","#>":
+                throw ValueError("binding '" nm "': the Windows key"
+                    . " is not an accepted modifier (use Ctrl/Alt/Shift"
+                    . " only)")
+            default:
+                throw ValueError("binding '" nm "': unknown modifier '"
+                    . md "' (use Ctrl/Alt/Shift only)")
+        }
+    }
+    ; --- (e) canonical ^ ! + order from the de-duplicated set
+    sym := ""
+    if (set.Has("^"))
+        sym .= "^"
+    if (set.Has("!"))
+        sym .= "!"
+    if (set.Has("+"))
+        sym .= "+"
+    ; --- key + (f) kind inference (Pitfall 2: exact numpad membership
+    ;     vs anchored general regex)
+    rawKey := b.Has("key") ? b["key"] : ""
+    key := (rawKey is String) ? rawKey
+         : (rawKey is Number) ? String(rawKey)
+         : "(invalid key type)"
+    kind := IsNumpadName(key) ? "numpad"
+          : IsGeneralName(key) ? "general"
+          : ""
+    if (kind == "")
+        throw ValueError("binding '" nm "': key '" key "' is not a"
+            . " numpad key or a supported general key (A-Z, F1-F24,"
+            . " 0-9)")
+    ; --- (g) modifier-count policy: >=1 universal, >=2 general
+    n := StrLen(sym)                   ; distinct count (deduped above)
+    if (n < 1)
+        throw ValueError("binding '" nm "': every trigger needs at"
+            . " least one modifier (Ctrl/Alt/Shift) -- a zero-modifier"
+            . " binding is rejected (anti-clobber)")
+    if (kind == "general" && n < 2)
+        throw ValueError("binding '" nm "': a general-key trigger ('"
+            . key "') needs at least TWO of Ctrl/Alt/Shift (e.g."
+            . " Ctrl+Alt+" key ") -- a single-modifier general combo is"
+            . " rejected (collides with app shortcuts)")
+    return { mods: sym, key: key, kind: kind }
 }
 
 RegisterTriggers() {
