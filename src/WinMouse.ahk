@@ -480,7 +480,14 @@ ClassifyAndValidate(b, nm) {
             case "^","ctrl","control":       set["^"] := true
             case "!","alt":                  set["!"] := true
             case "+","shift":                set["+"] := true
-            case "#","win","lwin","rwin","<#",">#","#<","#>":
+            ; IN-03: directional-Win labels ("<#" ">#" "#<" "#>") were
+            ; DEAD on the per-char string path (loop parse splits a
+            ; string token to one char, so "<#" can never reach a
+            ; multi-char label). Removed for clarity only -- Win is
+            ; still rejected via the neutral #/win/lwin/rwin tokens; a
+            ; directional "<"/">" char hits `default` and is rejected
+            ; as an unknown modifier. No rejection-behavior change.
+            case "#","win","lwin","rwin":
                 throw ValueError("binding '" nm "': the Windows key"
                     . " is not an accepted modifier (use Ctrl/Alt/Shift"
                     . " only)")
