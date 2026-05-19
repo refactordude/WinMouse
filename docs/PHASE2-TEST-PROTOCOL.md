@@ -46,6 +46,7 @@
 | **SC-3a/b/c** | **SC-3** | held-beyond-stub-duration ran EXACTLY ONCE (up-edge guard, not once-per-auto-repeat, not a 2nd run after the first stub finished while still held); re-press AFTER release fires again; re-press WHILE running is dropped (single-flight) | three explicit Y/N sub-results |
 | **SC-4** | **SC-4** | panic alone is a swallowed no-op; panic aborts a running stub; panic aborts during a bounded WAIT; panic works with Ctrl held (`$CtrlBreak`); the Ctrl+NumLock interaction recorded as a known/accepted edge | five sub-observations + Ctrl+NumLock edge record |
 | **SC-5** | **SC-5** | after 30 min armed + periodic triggering, hotkeys AND panic still fire (hook not silently dropped / auto-re-armed); `HooksLost` never falsely set in normal operation; no perceptible input hiccup from the watchdog re-arm | end-of-soak fires Y/N + HooksLost-false-set Y/N + hiccup Y/N |
+| **SC-6a/b/c/d/e/f** | **TRIG-05** | a modifier+general-key (Ctrl+Alt+F class) combo fires while another app focused AND is swallowed; single-modifier-general / zero-modifier / Win-modifier bindings are rejected at startup with a diagnostic and never registered; existing numpad triggers (incl. the relaxed ≥1 multi-modifier) still fire; panic/soak unaffected | six explicit Y/N sub-results + startup-diagnostic text |
 | **Diag** | Open Question 1 | the on-target `LowLevelHooksTimeout` registry value (completeness only — immaterial to the sub-ms-handler design) | recorded value or "absent — OS default" |
 
 > **No DPI / coordinate hardware re-test here.** Phase 2 is the hook engine
@@ -221,9 +222,61 @@
 
 ---
 
+## SC-6 — General-key (Ctrl+Alt+F class) triggers + universal anti-clobber (TRIG-05)
+
+> This is the Phase-2.1 behavioral proof. The static gate's checks 21-25
+> assert the source carries the generalized multi-modifier matcher, the
+> ≥1/≥2 modifier policy, the zero/Win rejection routed through the existing
+> aggregated diagnostic, an unregressed numpad path, and clean hook-handler
+> bodies + a byte-frozen Phase-1 region — these steps are the BEHAVIORAL
+> proof. Static green is explicitly NOT the Phase-2.1 gate.
+
+23. **SC-6 config setup (build box):** beside the exe, place a
+    `winmouse.config.json` containing, in ONE bindings array: (i) a valid
+    general binding `Ctrl+Alt+F` (≥2 modifiers), (ii) a single-modifier
+    general binding `Ctrl+F` (must be rejected), (iii) a zero-modifier
+    binding (bare key, must be rejected), (iv) a Win-modifier binding (must
+    be rejected), (v) the existing valid `Ctrl+Numpad1` binding, and (vi) a
+    new `Ctrl+Alt+Numpad1` binding (numpad ≥1 relaxation — must be valid).
+    Use the EXACT general-key schema documented in the Plan 02.1-02 SUMMARY
+    (forward-compatible superset of the Phase-2 `{name,mod,key,steps}`
+    shape). **TODO — general-key schema: see Plan 02.1-02 SUMMARY.**
+    Whoever executes Plan 02.1-02 MUST replace this TODO with the actual
+    config example their `ClassifyAndValidate` consumes.
+24. **SC-6a — general combo fires while another app focused + swallowed:**
+    launch the exe, focus Notepad, press **Ctrl+Alt+F**. Confirm it fired
+    (stub evidence as in SC-1) AND `Ctrl+Alt+F` did NOT leak into Notepad
+    (swallowed). Record Y/N + how observed.
+25. **SC-6b — single-modifier general combo rejected at startup:** confirm
+    the startup diagnostic `MsgBox` lists the `Ctrl+F` binding as skipped
+    with a "needs at least TWO of Ctrl/Alt/Shift"-class message; then with
+    Notepad focused press **Ctrl+F** and confirm it does NOT fire and IS
+    passed through to Notepad (never registered/swallowed). Record Y/N +
+    transcribe the diagnostic line.
+26. **SC-6c — zero-modifier binding rejected at startup:** confirm the
+    startup diagnostic lists the bare-key binding as skipped with an "every
+    trigger needs at least one modifier"-class message; press the bare key
+    with Notepad focused and confirm it passes through untouched (never
+    swallowed). Record Y/N + transcribe the diagnostic line.
+27. **SC-6d — Win-modifier binding rejected at startup:** confirm the
+    startup diagnostic lists the Win-modifier binding with a "Windows key
+    is not an accepted modifier"-class message and it is never registered.
+    Record Y/N + transcribe the diagnostic line.
+28. **SC-6e — numpad NOT regressed (incl. relaxed ≥1):** confirm the
+    existing `Ctrl+Numpad1` binding still fires (NumLock ON and OFF —
+    re-confirm SC-2 holds) AND the new `Ctrl+Alt+Numpad1` binding (≥1
+    relaxation, two modifiers + numpad) also fires. Record Y/N for each.
+29. **SC-6f — panic/soak unaffected with a general binding armed:**
+    re-confirm SC-4 (panic alone / mid-stub / mid-wait / Ctrl-held /
+    Ctrl+NumLock accepted edge) and SC-5 (30-min soak) still hold with the
+    `Ctrl+Alt+F` general binding armed. Record Y/N (may reuse the SC-4/SC-5
+    runs with the general binding present).
+
+---
+
 ## Diagnostic — LowLevelHooksTimeout (completeness only)
 
-23. **Optional / completeness:** on the target, open a Command Prompt and run
+30. **Optional / completeness:** on the target, open a Command Prompt and run
 
     ```bat
     reg query "HKCU\Control Panel\Desktop" /v LowLevelHooksTimeout
@@ -252,6 +305,7 @@ then Phase 2 behavioral verification stays **`human_needed`**.
 
 ```text
 === WinMouse Phase 2 (Hook Engine) — On-Target Operator Results ===
+(+ Phase 2.1 General-Key Triggers SC-6 — TRIG-05)
 
 Operator name:                  ____________________
 Date (YYYY-MM-DD):              ____________________
@@ -304,6 +358,25 @@ HooksLost NEVER falsely set during normal operation? [ ] yes  [ ] no (FAIL)
   (If HooksLost set: was the hook actually lost? __________________)
 No perceptible input hiccup from watchdog re-arm?   [ ] yes (none) [ ] NO (felt a stall)
 
+-- SC-6: general-key triggers + universal anti-clobber (TRIG-05) --
+SC-6 config placed (Ctrl+Alt+F, Ctrl+F, bare-key, Win+key, Ctrl+Numpad1,
+  Ctrl+Alt+Numpad1 in one bindings array)?     [ ] yes   [ ] no
+SC-6a Ctrl+Alt+F fired while Notepad focused?   [ ] Y [ ] N
+  How the stub fire was observed:               ____________________
+SC-6a Ctrl+Alt+F did NOT leak into Notepad (swallowed)? [ ] Y [ ] N
+SC-6b Ctrl+F listed skipped at startup ("needs >=2 of Ctrl/Alt/Shift")? [ ] Y [ ] N
+  Diagnostic line transcribed:                  ____________________
+SC-6b Ctrl+F passed through to Notepad, never fired/swallowed? [ ] Y [ ] N
+SC-6c zero-modifier binding listed skipped ("needs >=1 modifier")? [ ] Y [ ] N
+  Diagnostic line transcribed:                  ____________________
+SC-6c bare key passed through untouched (never swallowed)? [ ] Y [ ] N
+SC-6d Win-modifier binding listed skipped ("Windows key is not an
+  accepted modifier"), never registered?        [ ] Y [ ] N
+  Diagnostic line transcribed:                  ____________________
+SC-6e Ctrl+Numpad1 still fires (NumLock ON and OFF)? [ ] Y [ ] N
+SC-6e Ctrl+Alt+Numpad1 (>=1 relaxation) also fires? [ ] Y [ ] N
+SC-6f panic + 30-min soak unaffected with general binding armed? [ ] Y [ ] N
+
 -- Diagnostic: LowLevelHooksTimeout (completeness only) --
 reg query value:                [ ] ______ ms   [ ] absent — OS default
 
@@ -313,7 +386,7 @@ ____________________________________________________________________
 
 -- OVERALL Phase 2 behavioral result --
 SC-1 [ ] PASS [ ] FAIL   SC-2 [ ] PASS [ ] FAIL   SC-3 [ ] PASS [ ] FAIL
-SC-4 [ ] PASS [ ] FAIL   SC-5 [ ] PASS [ ] FAIL
+SC-4 [ ] PASS [ ] FAIL   SC-5 [ ] PASS [ ] FAIL   SC-6 [ ] PASS [ ] FAIL
 Overall: [ ] PASS  [ ] FAIL   Notes: ______________________________________
 ```
 
