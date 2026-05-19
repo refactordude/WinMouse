@@ -19,6 +19,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **TRIG-02**: A binding's trigger fires while another application is focused (global background operation)
 - [ ] **TRIG-03**: Triggers work correctly regardless of NumLock state
 - [ ] **TRIG-04**: A triggered binding runs its sequence exactly once per press (key auto-repeat suppressed; re-trigger ignored while a sequence is running)
+- [ ] **TRIG-05**: User can assign a per-binding trigger that is a regular keyboard key (A–Z, F1–F24, top-row 0–9) plus modifiers, in addition to numpad keys. Universal anti-clobber rule: every trigger requires at least one modifier — numpad keys need ≥1 of Ctrl/Alt/Shift (relaxes TRIG-01's exactly-one to ≥1), general keys need ≥2 of Ctrl/Alt/Shift (e.g. Ctrl+Alt+F). The Windows key is not an accepted modifier; a zero-modifier binding is rejected at registration. Matched general-key combos are swallowed (not leaked to the focused app), exactly like numpad triggers
 
 ### Safety
 
@@ -100,6 +101,7 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 | TRIG-02 | Phase 2 | Pending |
 | TRIG-03 | Phase 2 | Pending |
 | TRIG-04 | Phase 2 | Pending |
+| TRIG-05 | Phase 2.1 | Pending |
 | SAFE-01 | Phase 2 | Pending |
 | BIND-01 | Phase 6 | Pending |
 | BIND-02 | Phase 6 | Pending |
@@ -125,14 +127,15 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 | UI-01 | Phase 6 | Pending |
 
 **Coverage:**
-- v1 requirements: 30 total
-- Mapped to phases: 30 ✓
+- v1 requirements: 31 total
+- Mapped to phases: 31 ✓
 - Unmapped: 0
 
 **Per-phase distribution:**
 - Phase 0 (Feasibility Spike): PKG-01 — 1
 - Phase 1 (Foundation): PKG-02, PKG-03 — 2
 - Phase 2 (Hook Engine): TRIG-01, TRIG-02, TRIG-03, TRIG-04, SAFE-01 — 5
+- Phase 2.1 (General-Key Triggers, INSERTED): TRIG-05 — 1
 - Phase 3 (Input Injection): ACT-04 — 1
 - Phase 4 (Sequence Engine): ACT-01, ACT-03, ACT-05 — 3
 - Phase 5 (Image-Click & Capture): ACT-02, IMG-01, IMG-02, IMG-03, IMG-04, IMG-05, STEP-04 — 7
@@ -140,4 +143,4 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 
 ---
 *Requirements defined: 2026-05-18*
-*Last updated: 2026-05-19 — added IMG-05 (optional bounded wait-for-appearance on image-click) per user scope decision during /gsd-autonomous; mapped to Phase 5 (30/30 covered)*
+*Last updated: 2026-05-19 — added TRIG-05 (general-key triggers, e.g. Ctrl+Alt+F; unified ≥1-modifier anti-clobber rule, numpad ≥1 / general ≥2 modifiers, no Win key) per user scope decision during /gsd-autonomous; mapped to inserted Phase 2.1 (31/31 covered). Prior: IMG-05 → Phase 5.*

@@ -27,6 +27,7 @@ another application is focused — with nothing to install and no admin rights.
 <!-- Current scope. Building toward these. All are hypotheses until shipped. -->
 
 - [ ] User can bind a sequence to a per-binding modifier (Ctrl/Alt/Shift) + numpad-key combination
+- [ ] User can bind a sequence to a per-binding modifier + regular-key combination (e.g. Ctrl+Alt+F): A–Z / F1–F24 / top-row 0–9 with ≥2 of Ctrl/Alt/Shift; numpad keys need ≥1 modifier; every trigger requires ≥1 modifier (no bare-key triggers); no Windows-key modifier
 - [ ] Triggers fire while other applications are focused (global background operation)
 - [ ] User can build/edit an ordered step sequence in a step-builder UI
 - [ ] Step type: mouse click (left / right / double) at a captured screen coordinate
@@ -104,6 +105,7 @@ another application is focused — with nothing to install and no admin rights.
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Trigger = per-binding modifier (Ctrl/Alt/Shift) + numpad key | Maximum combination freedom; avoids clobbering normal numpad typing | — Pending |
+| Triggers may also be modifier + regular key (e.g. Ctrl+Alt+F), not only numpad — TRIG-05, added 2026-05-19 (user scope decision during /gsd-autonomous; inserted Phase 2.1) | Numpad-only was too restrictive for QA workflows; user wants normal combos. Universal anti-clobber preserved: every trigger needs ≥1 modifier (numpad ≥1, general ≥2 of Ctrl/Alt/Shift), no Win key, matched combos swallowed. Trade-off accepted: general combos like Ctrl+Alt+F are swallowed globally so the app under test won't receive them while armed | — Pending (Phase 2.1) |
 | Manual step builder; no live recording in v1 | Simpler and deterministic for QA; recording deferred | — Pending |
 | Image-click uses user-supplied PNG; fail immediately on no-match | Reliability over convenience; no built-in snipper in v1 | — Pending |
 | Single self-contained `.exe` + sidecar config, runtime bundled, no admin | Locked-down LTSB portability requirement | — Pending |
@@ -129,4 +131,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-19 — added IMG-05 (optional bounded wait-for-appearance on image-click, Phase 5) per user scope decision during /gsd-autonomous. Prior: 2026-05-18 after Phase 0 execution (spike source/build/protocol committed; SC-1/SC-2 pending on-target operator verification — PKG-01 not yet validated)*
+*Last updated: 2026-05-19 — Phase 1 + Phase 2 delivered (both human_needed operator-UAT tracked); added TRIG-05 (general-key triggers, inserted Phase 2.1) and earlier IMG-05 (Phase 5) per user scope decisions during /gsd-autonomous. Prior: 2026-05-18 after Phase 0 execution (SC-1/SC-2 pending on-target operator verification — PKG-01 not yet validated)*

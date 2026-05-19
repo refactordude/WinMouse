@@ -15,6 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 0: Feasibility Spike** - Prove an unsigned portable `.exe` launches and coordinates round-trip on the real locked-down Win10 1607 LTSB target
 - [ ] **Phase 1: Foundation** - Portable build pipeline, DPI bootstrap, atomic config store beside the `.exe`
 - [ ] **Phase 2: Hook Engine** - Fast-hook trigger detection, NumLock-safe matching, run-once, global panic key
+- [ ] **Phase 2.1: General-Key Triggers** - INSERTED — extend the hook engine to also bind modifier+regular-key combos (Ctrl+Alt+F class); unify the ≥1-modifier anti-clobber rule
 - [ ] **Phase 3: Input Injection** - SendInput scancode keyboard / virtual-desktop mouse, feedback-loop guard proven
 - [ ] **Phase 4: Sequence Engine** - Step execution (click/type/delay) with cooperative mid-sequence abort
 - [ ] **Phase 5: Image-Click & Capture** - Template matching with strict threshold, abort-on-miss, optional bounded wait-for-appearance, coordinate capture, failure reporting
@@ -70,6 +71,20 @@ Plans:
 - [x] 02-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-2 checks 12-19 (EXPECTED-RED) + new docs/PHASE2-TEST-PROTOCOL.md operator protocol
 - [x] 02-02-PLAN.md — State object + InstallKeybdHook + RegisterTriggers (Pattern 1, NumLock-safe $-forced triggers) + RegisterPanic/PanicHandler (Pattern 2, $Pause+$CtrlBreak); checks 12-17 green
 - [x] 02-03-PLAN.md — WorkerTick stub (Pattern 3 single-flight + ReleaseHeldModifiers_Stub contract) + Watchdog/heartbeat re-arm (Pattern 4); finalize gate 12-19 MUST-PASS
+
+### Phase 2.1: General-Key Triggers (INSERTED)
+**Goal**: Extend the completed Phase 2 hook engine so a binding's trigger can also be a modifier + regular keyboard key (e.g. Ctrl+Alt+F), not only modifier+numpad — while preserving every Phase 2 invariant (sub-ms `$`-forced hook handlers, swallow-matched/pass-unmatched, run-once up-edge guard, single-flight, panic, watchdog re-arm, the static gate, the byte-frozen Phase-1 region). Inserted 2026-05-19 per user scope decision; the autonomous run executes it before Phase 3.
+**Depends on**: Phase 2
+**Requirements**: TRIG-05 (also re-affirms TRIG-01..04 hold for the generalized matcher)
+**Success Criteria** (what must be TRUE):
+  1. A binding whose trigger is a regular key (A–Z, F1–F24, top-row 0–9) plus **two or more** of Ctrl/Alt/Shift (e.g. Ctrl+Alt+F) fires while another application is focused and the combo is swallowed (not leaked to the focused app)
+  2. The universal anti-clobber rule holds for ALL triggers: at least one modifier is required (numpad keys: ≥1 modifier — relaxed from Phase 2's exactly-one; general keys: ≥2 of Ctrl/Alt/Shift); a zero-modifier binding is rejected at registration with a clear diagnostic and never registered as a hotkey; the Windows key is not an accepted modifier
+  3. Existing modifier+numpad triggers (incl. NumLock-both-families, exactly-once up-edge guard, single-flight, `$Pause`/`$CtrlBreak` panic) continue to work unchanged — no Phase 2 regression (both static gates stay green; the byte-frozen Phase-1 region and additive discipline are preserved)
+  4. The static contract gate is extended (anchored to executable AHK lines) to assert the generalized matcher + the ≥1/≥2 modifier policy + zero-modifier rejection, and the operator protocol gains a general-key (Ctrl+Alt+F class) behavioral scenario; behavioral truth remains `human_needed` (Phase 0/1/2 precedent — static green is NOT the phase gate)
+**Plans**: TBD
+
+Plans:
+- [ ] 02.1-01: TBD
 
 ### Phase 3: Input Injection
 **Goal**: Build the single input-synthesis chokepoint as a leaf component before any step type depends on it — `SendInput` with scancode keyboard (including the `0xE0` extended-key prefix) and absolute virtual-desktop mouse, with the self-injection sentinel that closes the hook feedback loop verified end-to-end against Phase 2.

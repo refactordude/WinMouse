@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Phase 01 (Foundation) complete — 3/3 plans, code-review clean (3 warnings fixed), verification human_needed (01-HUMAN-UAT.md). Next: Phase 02 (Hook Engine)."
-last_updated: "2026-05-19T06:00:08.722Z"
-last_activity: 2026-05-19 -- Phase 2 planning complete
+stopped_at: "Phase 02 (Hook Engine) complete — 3/3 plans, code-review clean (1 critical + 6 warnings fixed over 3 iters), verification human_needed (02-HUMAN-UAT.md). User inserted Phase 2.1 (General-Key Triggers, TRIG-05). Next: Phase 2.1."
+last_updated: "2026-05-19T08:30:00.000Z"
+last_activity: 2026-05-19 -- Phase 2 complete; TRIG-05 / Phase 2.1 inserted (user scope decision)
 progress:
-  total_phases: 7
-  completed_phases: 2
+  total_phases: 8
+  completed_phases: 3
   total_plans: 8
-  completed_plans: 5
-  percent: 63
+  completed_plans: 8
+  percent: 38
 ---
 
 # Project State
@@ -21,22 +21,22 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-18)
 
 **Core value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
-**Current focus:** Phase 02 — Hook Engine (next)
+**Current focus:** Phase 2.1 — General-Key Triggers (INSERTED, next)
 
 ## Current Position
 
-Phase: 2
+Phase: 2.1
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-05-19 -- Phase 2 planning complete
+Status: Phase 02 (Hook Engine) complete — verification human_needed (02-HUMAN-UAT.md, tracked). Next: inserted Phase 2.1 (General-Key Triggers, TRIG-05), then Phase 3.
+Last activity: 2026-05-19 -- Phase 2 complete; Phase 2.1 inserted
 
-Progress: [██░░░░░░░░] 29% (2 of 7 phases delivered: 00, 01 — both with operator UAT pending)
+Progress: [████░░░░░░] 38% (3 of 8 phases delivered: 00, 01, 02 — all with operator UAT pending; Phase 2.1 inserted)
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 5
+- Total plans completed: 8
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -46,6 +46,7 @@ Progress: [██░░░░░░░░] 29% (2 of 7 phases delivered: 00, 01 
 |-------|-------|-------|----------|
 | 00 | 2 | - | - |
 | 01 | 3 | - | - |
+| 02 | 3 | - | - |
 
 **Recent Trend:**
 
@@ -58,6 +59,9 @@ Progress: [██░░░░░░░░] 29% (2 of 7 phases delivered: 00, 01 
 | Phase 01-foundation P01 | — | 3 tasks | 3 files (lib/cJson.ahk, check-foundation.sh, PHASE1-TEST-PROTOCOL.md) |
 | Phase 01-foundation P02 | — | 2 tasks | 2 files (src/WinMouse.ahk, build.bat) |
 | Phase 01-foundation P03 | — | 2 tasks | 2 files (src/WinMouse.ahk, check-foundation.sh) |
+| Phase 02-hook-engine P01 | — | 2 tasks | 2 files (check-foundation.sh ch12-20, PHASE2-TEST-PROTOCOL.md) |
+| Phase 02-hook-engine P02 | — | 2 tasks | 1 file (src/WinMouse.ahk: hook+triggers+panic) |
+| Phase 02-hook-engine P03 | — | 2 tasks | 2 files (src/WinMouse.ahk: worker+watchdog, check-foundation.sh finalize) |
 
 ## Accumulated Context
 
@@ -78,6 +82,8 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: Atomic config write = temp-in-A_ScriptDir + `MoveFileExW(...,0x1)` (MOVEFILE_REPLACE_EXISTING); AHK `FileMove` banned on the save path (RESEARCH NOTE 2). Config path is A_ScriptDir-anchored (never cwd). Lazy-write: no file created merely by launching
 - [Phase 01-foundation]: Phase 0 DPI probe-and-fallback block lifted verbatim as the first executable code of src/WinMouse.ahk; corrupt config preserved as winmouse.config.corrupt-<A_NowUTC>.json + modal MsgBox + empty-defaults start
 - [Roadmap]: IMG-05 added 2026-05-19 (user scope decision) — image-click gains an optional bounded wait-for-appearance (poll up to N ms, click on first confident match, else fail-fast); mapped to Phase 5
+- [Phase 02-hook-engine]: AHK-native keyboard hook ($-forced Hotkey + InstallKeybdHook); sub-ms hook/up/panic handlers (Critical -1 + atomic flag only); both NumLock name families; State.Pressed up-edge guard for run-once; single-flight gate; $Pause+$CtrlBreak synchronous abort (Ctrl+NumLock edge accepted); unconditional periodic InstallKeybdHook(true,true) watchdog re-arm; WorkerTick is a Phase-2 stub (real steps Phase 4, modifier-release Phase 3)
+- [Roadmap]: TRIG-05 added 2026-05-19 (user scope decision) — triggers may also be modifier+regular-key (Ctrl+Alt+F class), not only numpad. Universal anti-clobber: every trigger needs ≥1 modifier (numpad ≥1, general ≥2 of Ctrl/Alt/Shift), no Win key, matched swallowed. Delivered by INSERTED Phase 2.1 (General-Key Triggers), executed before Phase 3
 
 ### Pending Todos
 
@@ -97,5 +103,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-19 (/gsd-autonomous --from 1)
-Stopped at: Phase 01 (Foundation) complete — 3/3 plans, code-review clean (3 warnings fixed), verification human_needed (01-HUMAN-UAT.md). Next: Phase 02 (Hook Engine).
+Stopped at: Phase 02 (Hook Engine) complete — 3/3 plans, code-review clean (1 critical + 6 warnings fixed over 3 iters), verification human_needed (02-HUMAN-UAT.md). User inserted Phase 2.1 (General-Key Triggers, TRIG-05). Next: Phase 2.1, then Phase 3.
 Resume file: None
