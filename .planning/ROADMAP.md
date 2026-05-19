@@ -47,10 +47,12 @@ Plans:
   3. The tool reads and writes its config file resolved from the executable's own directory (never the working directory), so bindings persist when launched from USB, a shortcut, or the Run dialog
   4. A missing config file starts the tool cleanly with empty defaults; a corrupt config file is preserved (not overwritten) and the tool starts cleanly with a surfaced error instead of crashing
   5. Config writes are atomic (temp file + rename) and a read-only config location fails with a clear message rather than silently losing bindings
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 01-01: TBD
+- [ ] 01-01-PLAN.md — Wave 0 substrate: vendor cJson.ahk 2.1.0 Dist + static gate + operator protocol
+- [ ] 01-02-PLAN.md — src/WinMouse.ahk DPI-first bootstrap + lazy LoadConfig/corrupt-preserve + evolved build.bat
+- [ ] 01-03-PLAN.md — atomic SaveConfig (MoveFileExW REPLACE) + read-only loud-fail + finalize gate
 
 ### Phase 2: Hook Engine
 **Goal**: Build and harden the product's spine in isolation — a `WH_KEYBOARD_LL` hook on a dedicated thread that detects modifier+numpad triggers and the panic key fast enough never to be silently dropped, fires while any other app is focused, and behaves correctly regardless of NumLock state.
