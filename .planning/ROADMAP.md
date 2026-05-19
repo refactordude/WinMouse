@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 0: Feasibility Spike** - Prove an unsigned portable `.exe` launches and coordinates round-trip on the real locked-down Win10 1607 LTSB target
 - [ ] **Phase 1: Foundation** - Portable build pipeline, DPI bootstrap, atomic config store beside the `.exe`
 - [ ] **Phase 2: Hook Engine** - Fast-hook trigger detection, NumLock-safe matching, run-once, global panic key
-- [ ] **Phase 2.1: General-Key Triggers** - INSERTED — extend the hook engine to also bind modifier+regular-key combos (Ctrl+Alt+F class); unify the ≥1-modifier anti-clobber rule
+- [x] **Phase 2.1: General-Key Triggers** - INSERTED — extend the hook engine to also bind modifier+regular-key combos (Ctrl+Alt+F class); unify the ≥1-modifier anti-clobber rule (completed 2026-05-19)
 - [ ] **Phase 3: Input Injection** - SendInput scancode keyboard / virtual-desktop mouse, feedback-loop guard proven
 - [ ] **Phase 4: Sequence Engine** - Step execution (click/type/delay) with cooperative mid-sequence abort
 - [ ] **Phase 5: Image-Click & Capture** - Template matching with strict threshold, abort-on-miss, optional bounded wait-for-appearance, coordinate capture, failure reporting
@@ -86,7 +86,7 @@ Plans:
 Plans:
 - [x] 02.1-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with checks 21-25 (EXPECTED-RED, p21red deferral) + Phase-1 md5-freeze anchor + extend PHASE2-TEST-PROTOCOL.md with SC-6 general-key scenario
 - [x] 02.1-02-PLAN.md — Source generalization: combination-aware HkPrefix + ClassifyAndValidate + numpad/general two-arm registration in RegisterTriggers (Phase-2 region only, additive)
-- [ ] 02.1-03-PLAN.md — Finalize gate: flip checks 21-25 to MUST-PASS + negative tests (Phase-2.1 hard-fail + Phase-2 regression guards still hold)
+- [x] 02.1-03-PLAN.md — Finalize gate: flip checks 21-25 to MUST-PASS + negative tests (Phase-2.1 hard-fail + Phase-2 regression guards still hold)
 
 ### Phase 3: Input Injection
 **Goal**: Build the single input-synthesis chokepoint as a leaf component before any step type depends on it — `SendInput` with scancode keyboard (including the `0xE0` extended-key prefix) and absolute virtual-desktop mouse, with the self-injection sentinel that closes the hook feedback loop verified end-to-end against Phase 2.
