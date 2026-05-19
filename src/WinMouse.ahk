@@ -293,3 +293,186 @@ SaveConfig(path) {
     }
     return true
 }
+
+; ============================================================================
+;  PHASE 2  --  Hook Engine  (TRIG-01..04, SAFE-01)
+; ----------------------------------------------------------------------------
+;  Additive below the line-162 marker. The product spine: an AHK-native
+;  WH_KEYBOARD_LL keyboard hook (InstallKeybdHook) that detects exactly-one-
+;  modifier + numpad triggers and the Pause/Break panic key, dispatches to an
+;  off-hook worker (Plan 02-03), is NumLock-state independent, runs each
+;  trigger EXACTLY once per physical press, single-flights, and self-heals
+;  (Plan 02-03).
+;
+;  TRIG-04 has TWO orthogonal guards (RESEARCH.md Pitfall 2):
+;   (1) pressed-edge guard (THIS plan): State.Pressed[combo]. The first
+;       key-DOWN edge sets it + dispatches; every OS auto-repeat DOWN while
+;       it is set returns immediately (NO dispatch). Only a genuine key-UP
+;       (TriggerUpHandler) clears it, re-arming the next deliberate press.
+;       => "ignore OS auto-repeat UNTIL the key-up transition", independent
+;       of stub/sequence duration. WITHOUT this, once the ~1 s stub finishes
+;       while the key is still held, the next auto-repeat fires a 2nd run.
+;   (2) worker single-flight gate (Plan 02-03): State.Running drops any
+;       trigger pressed *while a sequence is running*. Orthogonal to (1).
+;
+;  HOOK-DISCIPLINE INVARIANT (Pitfall 1, 02-RESEARCH.md): TriggerHandler,
+;  TriggerUpHandler and PanicHandler run on the hook-fired thread and MUST do
+;  ZERO work beyond an atomic flag set / pressed-edge guard / one-slot handoff
+;  under Critical -1. NO Sleep/Send/MsgBox/FileRead/FileOpen/FileAppend/JSON./
+;  KeyWait inside ANY hook handler body -- a slow handler => the OS silently
+;  removes the hook (unqueryable). Static gate check 17 extracts ALL THREE
+;  handler bodies and enforces this; check 20 enforces the up-hotkey + guard.
+;
+;  Cannot be built/run on the Linux dev box (no AHK, no Wine). Behavioral
+;  truth (TRIG-02/03/04, SAFE-01) is operator-verified via
+;  docs/PHASE2-TEST-PROTOCOL.md and stays `human_needed` (Phase 0/1 pattern).
+; ============================================================================
+
+; Single source of truth. One global object so every flag write is a member
+; assignment under Critical (atomic w.r.t. the SetTimer worker -- AHK is
+; cooperatively quasi-threaded, not preemptive; Assumption A2). State.Pressed
+; is the per-trigger key-down-edge guard (Pitfall 2): keyed by the normalized
+; combo string, true between a genuine key-down and its key-up.
+global State := { Running: false, Abort: false, HooksLost: false
+                , Heartbeat: 0, Job: 0, Pressed: Map() }
+
+; Unconditionally install the AHK-native keyboard hook (== WH_KEYBOARD_LL).
+; Idempotent; the watchdog (Plan 02-03) re-arms it defensively. Must be a
+; bare executable statement at column 0 so gate check 12 anchors to it.
+InstallKeybdHook
+
+; The NumLock OFF-family alias for each digit/dot numpad key. A4
+; (02-RESEARCH.md): only the digits + NumpadDot have a distinct NumLock-OFF
+; name; NumpadDiv/Mult/Sub/Add/Enter are NumLock-independent (single name).
+global NumpadOffAlias := Map(
+    "Numpad0","NumpadIns",   "Numpad1","NumpadEnd",  "Numpad2","NumpadDown",
+    "Numpad3","NumpadPgDn",  "Numpad4","NumpadLeft", "Numpad5","NumpadClear",
+    "Numpad6","NumpadRight", "Numpad7","NumpadHome", "Numpad8","NumpadUp",
+    "Numpad9","NumpadPgUp",  "NumpadDot","NumpadDel")
+
+; Map a normalized "$<mod><onName>" hotkey string -> the source binding, so
+; the single shared TriggerHandler does an O(1) lookup off A_ThisHotkey
+; (RESEARCH NOTE 4 recommendation -- one shared handler, no #HotIf).
+global TriggerIndex := Map()
+
+; Normalize an A_ThisHotkey value to the pressed-edge guard key. AHK passes
+; the registered hotkey string (incl. the "$" force prefix and, for the up
+; handler, a trailing " up"); strip the leading "$" and any trailing " Up"/
+; " up" so a key's down + up edge map to the SAME State.Pressed slot. Pure
+; string ops only -- no I/O, not a forbidden token.
+PressKey(hk) {
+    k := hk
+    if (SubStr(k, 1, 1) == "$")
+        k := SubStr(k, 2)
+    k := RegExReplace(k, "i)[ \t]+up$", "")
+    return k
+}
+
+; Pattern 1 (02-RESEARCH.md, verbatim skeleton) + the Pitfall-2 up-edge
+; guard. For EACH binding in Cfg.bindings register a $-forced exactly-one-
+; modifier + numpad hotkey for BOTH the NumLock-ON and (if applicable)
+; NumLock-OFF name, both routed to the one shared TriggerHandler, AND a
+; paired "$<combo> up" key-up hotkey routed to TriggerUpHandler (the down
+; edge fires once + sets the guard; the up edge clears the guard; every
+; intervening OS auto-repeat down is suppressed -- Pitfall 2). $ forces the
+; hook; NO ~ (matched must be swallowed -- RESEARCH NOTE 1); NO * (would
+; defeat exactly-one-modifier -- RESEARCH NOTE 1); neutral ^/!/+ = either
+; physical L/R side. Pitfall 6: one malformed binding must not abort all
+; registration -> per-binding try/catch, accumulate diagnostics, surface
+; ONCE via modal MsgBox (off-hook, at startup -- NOT in a hook handler).
+; Build the "$<mod>" literal prefix from the VALIDATED neutral modifier.
+; mod is proven (by the caller's guard) to be exactly one of "^" / "!" /
+; "+", so each branch can emit the modifier symbol as a LITERAL inside the
+; "$..." string. This is semantically identical to `"$" mod` but keeps the
+; $-force prefix AND the single neutral modifier symbol together as one
+; literal-leading "$^"/"$!"/"$+" token -- the canonical Pattern 1 shape
+; (02-RESEARCH.md illustrative `Hotkey "$^Numpad1", TriggerHandler`) and the
+; exact construct gate checks 13/15 anchor to (no ~, no *, exactly one
+; neutral L/R modifier). The numpad key NAME stays dynamic from Cfg.bindings.
+HkPrefix(mod) {
+    switch mod {
+        case "^": return "$^"
+        case "!": return "$!"
+        case "+": return "$+"
+    }
+    throw ValueError("mod must be ^ ! or + (got '" mod "')")
+}
+
+RegisterTriggers() {
+    global Cfg, NumpadOffAlias, TriggerIndex
+    bad := ""
+    for b in Cfg.bindings {
+        try {
+            mod := b["mod"]                 ; "^" | "!" | "+"  (neutral L/R)
+            on  := b["key"]                 ; NumLock-ON numpad name
+            if !(mod == "^" || mod == "!" || mod == "+")
+                throw ValueError("binding '" b["name"] "': mod must be ^ ! or +")
+            switch mod {                    ; literal "$^"/"$!"/"$+" per Pattern 1
+            case "^":
+                Hotkey "$^" on,        TriggerHandler    ; NumLock-ON; $ forces hook
+                Hotkey "$^" on " up",  TriggerUpHandler  ; paired key-UP (Pitfall 2)
+                onHk := "$^" on
+                if NumpadOffAlias.Has(on) {
+                    Hotkey "$^" NumpadOffAlias[on],       TriggerHandler   ; NumLock-OFF
+                    Hotkey "$^" NumpadOffAlias[on] " up", TriggerUpHandler ; its key-UP
+                    TriggerIndex["$^" NumpadOffAlias[on]] := b
+                }
+            case "!":
+                Hotkey "$!" on,        TriggerHandler
+                Hotkey "$!" on " up",  TriggerUpHandler
+                onHk := "$!" on
+                if NumpadOffAlias.Has(on) {
+                    Hotkey "$!" NumpadOffAlias[on],       TriggerHandler
+                    Hotkey "$!" NumpadOffAlias[on] " up", TriggerUpHandler
+                    TriggerIndex["$!" NumpadOffAlias[on]] := b
+                }
+            case "+":
+                Hotkey "$+" on,        TriggerHandler
+                Hotkey "$+" on " up",  TriggerUpHandler
+                onHk := "$+" on
+                if NumpadOffAlias.Has(on) {
+                    Hotkey "$+" NumpadOffAlias[on],       TriggerHandler
+                    Hotkey "$+" NumpadOffAlias[on] " up", TriggerUpHandler
+                    TriggerIndex["$+" NumpadOffAlias[on]] := b
+                }
+            }
+            TriggerIndex[onHk] := b         ; A_ThisHotkey -> source binding (O(1))
+        } catch as e {
+            bad .= "`n- " e.Message
+        }
+    }
+    if (bad != "")
+        MsgBox("WinMouse: some bindings could not be registered and were"
+             . " skipped:" bad "`n`nValid bindings + the panic key are still"
+             . " armed.", "WinMouse — binding error", 0x30)
+}
+
+; HOOK-FIRED THREAD (key-DOWN). Pattern 1 + Pitfall-2 pressed-edge guard.
+; ZERO work beyond the guard + single-flight check + one-slot handoff under
+; Critical -1 (gate check 17 enforces no blocking token in this body).
+TriggerHandler(ThisHotkey) {
+    global State
+    Critical -1                             ; uninterruptible, no msg checks
+    k := PressKey(ThisHotkey)
+    if (State.Pressed.Has(k) && State.Pressed[k])
+        return                              ; OS AUTO-REPEAT down: suppress
+                                            ; (Pitfall 2: ignore until key-up)
+    State.Pressed[k] := true                ; initial key-DOWN edge latched
+    if (State.Running)                      ; SINGLE-FLIGHT: drop, do not queue
+        return
+    State.Job := ThisHotkey                 ; one-slot handoff (which binding)
+    State.Heartbeat := A_TickCount          ; cheap liveness bump (no I/O)
+}
+
+; HOOK-FIRED THREAD (key-UP). Pitfall-2 up-edge guard. The ONLY work: clear
+; the per-trigger pressed flag so the NEXT deliberate down edge re-arms.
+; Microsecond flag clear -- same FORBIDDEN-token discipline as the other
+; hook handlers (gate check 17 scans this body too; no Sleep/Send/MsgBox/
+; FileRead/FileOpen/FileAppend/JSON./KeyWait).
+TriggerUpHandler(ThisHotkey) {
+    global State
+    Critical -1
+    State.Pressed[PressKey(ThisHotkey)] := false   ; key released; re-arm
+}
+
+RegisterTriggers()
