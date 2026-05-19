@@ -55,7 +55,7 @@ Plans:
 - [x] 01-03-PLAN.md — atomic SaveConfig (MoveFileExW REPLACE) + read-only loud-fail + finalize gate
 
 ### Phase 2: Hook Engine
-**Goal**: Build and harden the product's spine in isolation — a `WH_KEYBOARD_LL` hook on a dedicated thread that detects modifier+numpad triggers and the panic key fast enough never to be silently dropped, fires while any other app is focused, and behaves correctly regardless of NumLock state.
+**Goal**: Build and harden the product's spine in isolation — an AHK-native global keyboard hook (which IS `WH_KEYBOARD_LL`) that detects exactly-one-modifier+numpad triggers and the Pause/Break panic key fast enough never to be silently dropped, fires while any other app is focused, behaves correctly regardless of NumLock state, runs once per press, single-flights one sequence at a time, dispatches to an off-hook worker stub, and self-heals (defensive periodic re-arm + machine-observable `HooksLost`) if Windows silently drops the hook.
 **Depends on**: Phase 1
 **Requirements**: TRIG-01, TRIG-02, TRIG-03, TRIG-04, SAFE-01
 **Success Criteria** (what must be TRUE):
@@ -63,11 +63,13 @@ Plans:
   2. A trigger fires correctly with NumLock both on and off (matching is by scancode + extended-key flag, never vkCode alone)
   3. A held trigger key fires its binding exactly once (auto-repeat suppressed); a re-press while a sequence is already running is ignored (single-flight gate)
   4. Pressing the global panic key sets the abort signal synchronously inside the hook callback — independent of whatever the worker is doing — and swallows the key
-  5. Hotkeys and the panic key still fire after 30 minutes of sustained triggering and during a long running sequence; a silently dropped hook is auto-detected, re-armed, and surfaced as a visible "hooks lost" tray state
-**Plans**: TBD
+  5. Hotkeys and the panic key still fire after 30 minutes of sustained triggering and during a long running sequence; a silently dropped hook is auto-re-armed and surfaced as a machine-observable "hooks lost" state
+**Plans**: 3 plans
 
 Plans:
-- [ ] 02-01: TBD
+- [ ] 02-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-2 checks 12-19 (EXPECTED-RED) + new docs/PHASE2-TEST-PROTOCOL.md operator protocol
+- [ ] 02-02-PLAN.md — State object + InstallKeybdHook + RegisterTriggers (Pattern 1, NumLock-safe $-forced triggers) + RegisterPanic/PanicHandler (Pattern 2, $Pause+$CtrlBreak); checks 12-17 green
+- [ ] 02-03-PLAN.md — WorkerTick stub (Pattern 3 single-flight + ReleaseHeldModifiers_Stub contract) + Watchdog/heartbeat re-arm (Pattern 4); finalize gate 12-19 MUST-PASS
 
 ### Phase 3: Input Injection
 **Goal**: Build the single input-synthesis chokepoint as a leaf component before any step type depends on it — `SendInput` with scancode keyboard (including the `0xE0` extended-key prefix) and absolute virtual-desktop mouse, with the self-injection sentinel that closes the hook feedback loop verified end-to-end against Phase 2.
@@ -137,8 +139,8 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 0. Feasibility Spike | 2/2 | Plans done — gate human_needed (operator test) | - |
-| 1. Foundation | 0/TBD | Not started | - |
-| 2. Hook Engine | 0/TBD | Not started | - |
+| 1. Foundation | 3/3 | Plans done — gate human_needed (operator UAT) | - |
+| 2. Hook Engine | 0/3 | Planned — 3 plans, 3 waves | - |
 | 3. Input Injection | 0/TBD | Not started | - |
 | 4. Sequence Engine | 0/TBD | Not started | - |
 | 5. Image-Click & Capture | 0/TBD | Not started | - |
