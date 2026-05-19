@@ -189,8 +189,18 @@ LoadConfig(path) {
         BackupCorrupt(path, e)           ; unreadable/parse-fail -> preserve+warn+empty
         return
     }
-    if !(IsObject(data) && data.Has("version") && data.Has("bindings"))
-        return BackupCorrupt(path, Error("Config missing 'version'/'bindings' envelope"))
+    ; Envelope must match the documented contract EXACTLY (T-01-08): the
+    ; config is untrusted, hand-editable, USB-carried input. A parseable
+    ; JSON file with the wrong SHAPE -- a non-array `bindings`, or a
+    ; `version` other than 1 (no migration logic exists this phase;
+    ; CONTEXT.md defers version>1 to a future schema) -- is just as
+    ; corrupt as malformed JSON for our purposes and MUST take the same
+    ; preserve-the-file path rather than propagate a half-valid model into
+    ; the global Cfg that every later phase iterates.
+    if !(IsObject(data) && data.Has("version") && data.Has("bindings")
+         && data["version"] == 1 && data["bindings"] is Array)
+        return BackupCorrupt(path, Error("Config envelope invalid"
+            . " (need version==1 and a 'bindings' array)"))
     Cfg := data
 }
 
