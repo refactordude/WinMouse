@@ -33,10 +33,14 @@ PROTO="docs/PHASE1-TEST-PROTOCOL.md"
 
 fails=0
 expected_red=0
+p2_red=0
 pass() { printf '  PASS  %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1"; fails=$((fails + 1)); }
 # A check that legitimately cannot pass until a later wave writes its target.
 red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
+# Phase-2 check legitimately RED until the source-writing wave lands.
+# Counted SEPARATELY so it does not regress the Phase-1 green exit.
+p2red() { printf '  RED   %s\n' "$1"; p2_red=$((p2_red + 1)); }
 
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
@@ -213,6 +217,169 @@ else
     fi
 fi
 
+# ===========================================================================
+#  PHASE 2 (Hook Engine) static checks 12-20  -- 02-VALIDATION.md / 02-RESEARCH.md
+# ----------------------------------------------------------------------------
+#  EXPECTED-RED until the wave that writes their target source lands (Plan
+#  02-02 source -> 12-17 + 20 green; Plan 02-03 finalizes -> 18-19 green and
+#  the whole 12-20 set becomes MUST-PASS, mirroring the Phase 0/1 checks 8-9
+#  wave-deferral discipline). Counted in p2_red (NOT expected_red) so a
+#  pre-source run still exits 0 on the Phase-1 contract. Anchored to
+#  EXECUTABLE AHK lines, never prose (Phase 0 anchoring lesson). The
+#  finalize wave (Plan 02-03) flips these from p2red() to fail().
+#
+#  Check 17 extracts the bodies of ALL hook-fired handlers --
+#  TriggerHandler, TriggerUpHandler, PanicHandler -- and forbids any
+#  blocking token in any of them. Check 20 is the load-bearing TRIG-04
+#  Pitfall-2 up-edge guard: a paired ' up' hotkey -> TriggerUpHandler AND a
+#  State.Pressed pressed-edge guard (set on key-down, cleared on key-up) ==
+#  "ignore OS auto-repeat UNTIL the key-up transition" (the half the worker
+#  single-flight State.Running gate alone canNOT deliver -- RESEARCH.md
+#  Pitfall 2: once the ~1 s stub completes while the key is still held, the
+#  next auto-repeat would fire a 2nd run; operator SC-3 exposes this).
+# ===========================================================================
+echo "------------------------------------------------------------"
+echo " PHASE 2 (Hook Engine) checks 12-20 -- EXPECTED-RED until the"
+echo " source-writing waves land (Plan 02-02 -> 12-17 + 20, Plan 02-03"
+echo " -> 18-19 + whole set MUST-PASS). Static green is NOT the Phase-2"
+echo " gate -- SC behavior is human_needed via docs/PHASE2-TEST-PROTOCOL.md."
+
+# --- 12. Keyboard hook unconditionally installed ---------------------------
+if [ -f "$MAIN" ] && grep -qE '^[[:space:]]*InstallKeybdHook' "$MAIN"; then
+    pass "12. InstallKeybdHook present (hook unconditionally installed)"
+else
+    p2red "12. InstallKeybdHook not yet present (EXPECTED-RED until Plan 02-02)"
+fi
+
+# --- 13. Trigger hotkeys are \$-forced hook hotkeys; NO ~ on triggers ------
+# RESEARCH NOTE 1: ~ would make the matched key pass through (defeats swallow).
+if [ -f "$MAIN" ] \
+   && grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$' "$MAIN" \
+   && ! grep -qE 'Hotkey[[:space:]]*\([[:space:]]*"~' "$MAIN" \
+   && ! grep -qE 'Hotkey[[:space:]]+"~' "$MAIN"; then
+    pass "13. \$-forced hook hotkey registration present; no ~ on triggers (NOTE 1)"
+else
+    p2red "13. no \$-forced Hotkey OR ~ used on a trigger (EXPECTED-RED until Plan 02-02; NOTE 1)"
+fi
+
+# --- 14. BOTH NumLock name families referenced -----------------------------
+if [ -f "$MAIN" ] \
+   && grep -qE 'Numpad[0-9]' "$MAIN" \
+   && grep -qE 'Numpad(Ins|End|Down|PgDn|Left|Clear|Right|Home|Up|PgUp|Del)' "$MAIN"; then
+    pass "14. both NumLock name families referenced (ON Numpad0-9 + OFF NumpadIns/End/...)"
+else
+    p2red "14. NumLock ON and/or OFF name family missing (EXPECTED-RED until Plan 02-02; TRIG-03)"
+fi
+
+# --- 15. Exactly-one-modifier; NO * wildcard on trigger hotkeys ------------
+# RESEARCH NOTE 1: * would defeat the exactly-one-modifier precise combo.
+if [ -f "$MAIN" ] \
+   && ! grep -qE 'Hotkey[[:space:]]*\([[:space:]]*"\*' "$MAIN" \
+   && ! grep -qE 'Hotkey[[:space:]]+"\*' "$MAIN" \
+   && grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$[\^!+]' "$MAIN"; then
+    pass "15. no * wildcard on triggers; single-modifier \$mod construct present (NOTE 1)"
+else
+    p2red "15. * wildcard on a trigger OR no single-modifier construct (EXPECTED-RED until Plan 02-02; NOTE 1)"
+fi
+
+# --- 16. Panic = \$Pause AND \$CtrlBreak with synchronous .Abort := true ---
+# RESEARCH NOTE 2 (resolved in 02-CONTEXT.md): both must be registered.
+if [ -f "$MAIN" ] \
+   && grep -qF '"$Pause"' "$MAIN" \
+   && grep -qF '"$CtrlBreak"' "$MAIN" \
+   && grep -qE '\.Abort[[:space:]]*:=[[:space:]]*true' "$MAIN"; then
+    pass "16. panic \$Pause + \$CtrlBreak registered; synchronous .Abort := true (NOTE 2)"
+else
+    p2red "16. \$Pause/\$CtrlBreak/.Abort:=true missing (EXPECTED-RED until Plan 02-02; SAFE-01, NOTE 2)"
+fi
+
+# --- 17. NO blocking work inside ANY hook-fired handler body (Pitfall 1) ---
+# Load-bearing guard: extract the TriggerHandler / TriggerUpHandler /
+# PanicHandler function bodies by brace-matched line range (Phase 0
+# ordered-anchor technique) and assert NONE contain a forbidden token. A
+# slow hook handler => the OS silently drops the WH_KEYBOARD_LL hook
+# (lowlevelkeyboardproc.md). TriggerUpHandler is itself a hook-fired
+# handler (the paired ' up' hotkey) so it is bound by the SAME discipline.
+if [ -f "$MAIN" ]; then
+    forbidden='Sleep|Send|MsgBox|FileRead|FileOpen|FileAppend|JSON\.|KeyWait'
+    handler_clean=1
+    found_a_handler=0
+    for fn in TriggerHandler TriggerUpHandler PanicHandler; do
+        start=$(grep -nE "^[[:space:]]*${fn}\\(" "$MAIN" | head -1 | cut -d: -f1 || true)
+        [ -n "$start" ] || continue
+        found_a_handler=1
+        # Walk from the function's opening line, track brace depth, capture
+        # the body until depth returns to 0. awk over the line range.
+        body=$(awk -v s="$start" 'NR>=s {
+            n=gsub(/{/,"{"); m=gsub(/}/,"}");
+            depth+=n-m; print;
+            if (started && depth<=0) exit;
+            if (n>0) started=1;
+        }' "$MAIN")
+        if printf '%s\n' "$body" | grep -qE "($forbidden)"; then
+            handler_clean=0
+        fi
+    done
+    if [ "$found_a_handler" = 1 ] && [ "$handler_clean" = 1 ]; then
+        pass "17. no Sleep/Send/MsgBox/FileRead/FileOpen/FileAppend/JSON./KeyWait in Trigger/TriggerUp/Panic handler bodies (Pitfall 1)"
+    elif [ "$found_a_handler" = 0 ]; then
+        p2red "17. Trigger/TriggerUp/Panic handlers not yet defined (EXPECTED-RED until Plan 02-02; Pitfall 1)"
+    else
+        fail "17. FORBIDDEN blocking token inside a hook-fired handler body (Pitfall 1 -> OS silently drops the hook)"
+    fi
+else
+    p2red "17. \$MAIN absent for handler-body scan (EXPECTED-RED until Plan 02-02; Pitfall 1)"
+fi
+
+# --- 18. Watchdog timer + heartbeat + Force re-arm + HooksLost -------------
+# RESEARCH NOTE 3: re-arm is the recovery guarantee (loss is OS-silent &
+# unqueryable); detection is best-effort. Assert the unconditional Force
+# re-arm and the HooksLost state member.
+if [ -f "$MAIN" ] \
+   && grep -qE 'SetTimer[[:space:]]+Watchdog' "$MAIN" \
+   && grep -qE 'InstallKeybdHook[[:space:]]+true[[:space:]]*,[[:space:]]*true' "$MAIN" \
+   && grep -qF 'HooksLost' "$MAIN" \
+   && grep -qF 'Heartbeat' "$MAIN"; then
+    pass "18. Watchdog timer + Heartbeat + InstallKeybdHook true,true re-arm + HooksLost (NOTE 3)"
+else
+    p2red "18. Watchdog/Heartbeat/Force-re-arm/HooksLost missing (EXPECTED-RED until Plan 02-03; NOTE 3)"
+fi
+
+# --- 19. Single-flight gate; no #MaxThreadsPerHotkey>1; no #HotIf trigger --
+# RESEARCH NOTE 4: no #HotIf on triggers (couples hook to main thread).
+if [ -f "$MAIN" ] \
+   && grep -qE 'Running[[:space:]]*:=[[:space:]]*true' "$MAIN" \
+   && grep -qE 'if[[:space:]]*\([^)]*Running' "$MAIN" \
+   && ! grep -qE '#MaxThreadsPerHotkey[[:space:]]+[2-9]' "$MAIN" \
+   && ! grep -qE '^[[:space:]]*#HotIf' "$MAIN"; then
+    pass "19. single-flight (Running:=true + guarded return); no #MaxThreadsPerHotkey>1; no #HotIf (NOTE 4)"
+else
+    p2red "19. single-flight gate / #MaxThreadsPerHotkey>1 / #HotIf present (EXPECTED-RED until Plan 02-03; NOTE 4)"
+fi
+
+# --- 20. TRIG-04 up-edge guard: paired ' up' hotkey + State.Pressed --------
+# RESEARCH.md Pitfall 2 (the load-bearing "ignore auto-repeat UNTIL the
+# key-up transition" guarantee, orthogonal to the worker single-flight
+# State.Running gate). Three executable-line facts must all hold:
+#  (a) a TriggerUpHandler function is defined,
+#  (b) a paired key-UP hotkey is registered to it (a Hotkey registration
+#      whose key string ends in a quoted/space ' up' AND that routes to
+#      TriggerUpHandler),
+#  (c) a per-trigger State.Pressed pressed-edge guard is SET (key-down) and
+#      CLEARED (key-up) -- i.e. both := true and := false on State.Pressed.
+# Without (a)-(c), holding the trigger past the stub duration fires a 2nd
+# run on the next OS auto-repeat (Pitfall 2) and operator SC-3 would FAIL.
+if [ -f "$MAIN" ] \
+   && grep -qE '^[[:space:]]*TriggerUpHandler[[:space:]]*\(' "$MAIN" \
+   && grep -qE 'TriggerUpHandler' "$MAIN" \
+   && grep -qiE 'Hotkey[[:space:]].*\\?"[[:space:]]+up\\?"?,[[:space:]]*TriggerUpHandler|Hotkey[[:space:]].*[[:space:]]up",[[:space:]]*TriggerUpHandler' "$MAIN" \
+   && grep -qE 'State\.Pressed\[[^]]*\][[:space:]]*:=[[:space:]]*true' "$MAIN" \
+   && grep -qE 'State\.Pressed\[[^]]*\][[:space:]]*:=[[:space:]]*false' "$MAIN"; then
+    pass "20. TRIG-04 up-edge guard: paired ' up' hotkey -> TriggerUpHandler + State.Pressed set/clear (Pitfall 2)"
+else
+    p2red "20. TRIG-04 up-edge guard missing (paired ' up' hotkey / TriggerUpHandler / State.Pressed set+clear) (EXPECTED-RED until Plan 02-02; Pitfall 2)"
+fi
+
 echo "------------------------------------------------------------"
 echo "Reminder: static green != on-target proof. SC-1/SC-3/SC-4/SC-5"
 echo "remain human_needed until the operator results template in"
@@ -228,6 +395,12 @@ if [ "$expected_red" -gt 0 ]; then
     echo "ERROR: $expected_red check(s) RED -- a required Phase-1 artifact is"
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
     echo "as of Plan 01-03; treating this as a hard failure."
+fi
+if [ "$p2_red" -gt 0 ]; then
+    echo "PHASE 2: $p2_red check(s) EXPECTED-RED (source not yet written;"
+    echo "Plan 02-02 turns 12-17 + 20 green, Plan 02-03 finalizes 18-19"
+    echo "and flips the whole 12-20 set to MUST-PASS). This is NOT a"
+    echo "failure."
 fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
     echo "RESULT: ALL static checks 1-11 PASS (Phase-1 static contract met;"
