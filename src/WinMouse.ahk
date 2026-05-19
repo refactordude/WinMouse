@@ -558,54 +558,52 @@ RegisterTriggers() {
             if !(b is Map)
                 throw ValueError("binding '" nm "': not an object"
                     . " (each binding must be a JSON object with 'mod'/'key')")
-            if !(b.Has("mod") && b.Has("key"))
-                throw ValueError("binding '" nm "': missing 'mod' or 'key'")
-            mod := b["mod"]                 ; "^" | "!" | "+"  (neutral L/R)
-            on  := b["key"]                 ; NumLock-ON numpad name
-            ; WR-01R: "mod" is the OTHER interpolated untrusted field. A
-            ; hand-edited JSON array/object/number "mod" makes mod an AHK
-            ; Array/Map/Object; the `==` guard below is throw-safe (object
-            ; vs string is just false), but interpolating that object into
-            ; the throw message would itself TypeError ("No object to string
-            ; conversion") while BUILDING the diagnostic -- the same WR-01R
-            ; failure class as a non-string "name", for a different field.
-            ; Coerce a display-only copy FIRST so the message is always
-            ; constructible for ANY JSON value shape. Cfg is NOT mutated
-            ; (WR-02 corrupt-preserve stance); only the local copy is normed.
-            modDisp := (mod is String || mod is Number)
-                ? String(mod) : "(invalid mod type)"
-            if !(mod == "^" || mod == "!" || mod == "+")
-                throw ValueError("binding '" nm "': mod must be ^ ! or +"
-                    . " (got '" modDisp "')")
-            ; HkPrefix returns the canonical literal-leading "$^"/"$!"/"$+"
-            ; token (gate checks 13/15 anchor to that exact shape: $-forced,
-            ; no ~, no *, exactly one neutral L/R modifier). The numpad key
-            ; NAME stays dynamic from the untrusted Cfg.bindings.
-            pfx  := HkPrefix(mod)           ; "$^" | "$!" | "$+"  (validated)
-            onHk := pfx on                  ; NumLock-ON registered key string
-            ; WR-04: a duplicate makes the EARLIER binding silently
-            ; unreachable. Refuse the collision (do not overwrite) and report
-            ; which prior binding already owns the key.
+            ; Phase 2.1 schema superset: a trigger needs "key" plus a
+            ; modifier spec in ANY of the accepted forms -- legacy single
+            ; "mod" ("^"/"!"/"+"), a multi-symbol "mod" string ("^!"), a
+            ; "mod" array, or the new "mods" array. A legacy Phase-2
+            ; {mod:"^",key:"Numpad1"} binding STILL satisfies this (1>=1).
+            ; The detailed Win/zero/general-policy + de-dup validation is
+            ; ClassifyAndValidate's job (it throws ValueError -> the
+            ; EXISTING catch -> bad .= -> the EXISTING aggregated MsgBox).
+            if !((b.Has("mod") || b.Has("mods")) && b.Has("key"))
+                throw ValueError("binding '" nm "': missing 'mod'/'mods'"
+                    . " or 'key'")
+            ; Phase 2.1: classify + validate (Win/zero/general-policy
+            ; rejected here via ValueError -> the EXISTING catch -> bad .=
+            ; -> the EXISTING aggregated MsgBox; NEVER reaches Hotkey() if
+            ; rejected -- the locked universal anti-clobber guarantee).
+            ; Replaces the Phase-2 single-modifier-numpad-only path.
+            v   := ClassifyAndValidate(b, nm)     ; {mods, key, kind} or throws
+            pfx := HkPrefix(v.mods)               ; "$^"/"$!"/"$+"/"$^!"/...
+            key := v.key
+            ; WR-04 (Pitfall 5): the SAME `seen` set guards numpad ON,
+            ; numpad OFF-alias, AND general -- a numpad-vs-general or
+            ; general-vs-general collision is still refused (no silent
+            ; overwrite).
+            onHk := pfx key
             if seen.Has(onHk)
                 throw ValueError("binding '" nm "': duplicate trigger "
                     . onHk " (already bound by '" seen[onHk] "')")
             seen[onHk] := nm
-            Hotkey onHk,        TriggerHandler    ; NumLock-ON; $ forces hook
-            Hotkey onHk " up",  TriggerUpHandler  ; paired key-UP (Pitfall 2)
-            if NumpadOffAlias.Has(on) {
-                offHk := pfx NumpadOffAlias[on]   ; NumLock-OFF alias key string
-                ; The OFF alias of one binding can collide with another
-                ; binding's ON name (or OFF alias) -- same silent-overwrite
-                ; hazard; check it against the SAME seen set.
+            Hotkey onHk,        TriggerHandler     ; $-forced; matched=swallowed
+            Hotkey onHk " up",  TriggerUpHandler   ; paired key-UP (Pitfall 2)
+            TriggerIndex[onHk] := b                ; A_ThisHotkey -> binding (O(1))
+            if (v.kind == "numpad" && NumpadOffAlias.Has(key)) {
+                ; numpad-branch: ALSO register the NumLock-OFF alias (dual
+                ; name family -- TRIG-03, UNCHANGED Phase-2 mechanics; the
+                ; only difference vs Phase 2 is pfx may now be multi-symbol
+                ; because numpad is relaxed to >=1). General keys have NO
+                ; OFF alias (single name only).
+                offHk := pfx NumpadOffAlias[key]
                 if seen.Has(offHk)
                     throw ValueError("binding '" nm "': NumLock-OFF alias "
                         . offHk " collides with '" seen[offHk] "'")
                 seen[offHk] := nm
-                Hotkey offHk,        TriggerHandler   ; NumLock-OFF
-                Hotkey offHk " up",  TriggerUpHandler  ; its key-UP
+                Hotkey offHk,        TriggerHandler
+                Hotkey offHk " up",  TriggerUpHandler
                 TriggerIndex[offHk] := b
             }
-            TriggerIndex[onHk] := b         ; A_ThisHotkey -> source binding (O(1))
         } catch as e {
             bad .= "`n- " e.Message
         }
