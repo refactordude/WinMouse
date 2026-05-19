@@ -77,6 +77,16 @@ another application is focused — with nothing to install and no admin rights.
   an on-target run on the real Win10 1607 LTSB target** — tracked in
   `.planning/phases/00-feasibility-spike/00-HUMAN-UAT.md`. PKG-01 is NOT yet validated;
   the Go/No-Go decision stays "Pending" until the operator returns results.
+- **Phase 1 status (2026-05-19):** Foundation delivered — `src/WinMouse.ahk`
+  (verbatim Phase 0 DPI block first, `A_ScriptDir` config path, lazy load,
+  corrupt-preserve), atomic `MoveFileExW` save with read-only loud-fail,
+  evolved one-command `build.bat`, vendored cJson 2.1.0 Dist, static gate
+  `scripts/check-foundation.sh` (11/11) + operator protocol. Code review clean
+  (3 warnings fixed). Behavioral SC-1/SC-3/SC-4/SC-5 are **operator-pending** on
+  the real Win10 1607 LTSB target — tracked in
+  `.planning/phases/01-foundation/01-HUMAN-UAT.md`. PKG-02 and PKG-03 are NOT
+  yet validated (static evidence complete; behavioral confirmation human_needed,
+  same model as Phase 0).
 
 ## Constraints
 

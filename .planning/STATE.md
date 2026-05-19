@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 00-02-PLAN.md
-last_updated: "2026-05-19T02:23:25.355Z"
+stopped_at: Phase 01 complete (human_needed — operator UAT tracked); next Phase 02
+last_updated: "2026-05-19T04:20:00.000Z"
 last_activity: 2026-05-19
 progress:
   total_phases: 7
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-18)
 
 **Core value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
-**Current focus:** Phase 01 — Foundation
+**Current focus:** Phase 02 — Hook Engine (next)
 
 ## Current Position
 
 Phase: 2
 Plan: Not started
-Status: Executing Phase 01
+Status: Phase 01 (Foundation) complete — verification human_needed (operator UAT tracked in 01-HUMAN-UAT.md); ready to start Phase 02 (Hook Engine)
 Last activity: 2026-05-19
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 29% (2 of 7 phases delivered: 00, 01 — both with operator UAT pending)
 
 ## Performance Metrics
 
@@ -55,6 +55,9 @@ Progress: [░░░░░░░░░░] 0%
 *Updated after each plan completion*
 | Phase 00-feasibility-spike P01 | 4 | 3 tasks | 4 files |
 | Phase 00-feasibility-spike P02 | 3 | 3 tasks | 3 files |
+| Phase 01-foundation P01 | — | 3 tasks | 3 files (lib/cJson.ahk, check-foundation.sh, PHASE1-TEST-PROTOCOL.md) |
+| Phase 01-foundation P02 | — | 2 tasks | 2 files (src/WinMouse.ahk, build.bat) |
+| Phase 01-foundation P03 | — | 2 tasks | 2 files (src/WinMouse.ahk, check-foundation.sh) |
 
 ## Accumulated Context
 
@@ -71,6 +74,10 @@ Recent decisions affecting current work:
 - [Phase 00-feasibility-spike]: check-spike.sh anchors the DPI fallback-order assertion to executable HasExport() probe lines, not free prose, to avoid false-fail on correct source
 - [Phase 00-feasibility-spike]: Phase 0 verification stays human_needed until the filled operator results template returns; an assumed/fabricated on-target pass is explicitly rejected
 - [Phase 00-feasibility-spike]: UIPI documented as a permanent product constraint (PROJECT.md Constraints + Out of Scope) with the verbatim fixed user-facing message in docs/PHASE0-FINDINGS.md; runtime detection deferred to a later phase
+- [Phase 01-foundation]: cJson vendored as the 2.1.0 release/Dist single file (MCode pre-baked; NOT the Src/+MCL tree); RESEARCH NOTE 1 resolved — `JSON.Dump(cfg, true)` boolean pretty, "2-space" relaxed to cJson native indent (operator confirms exact whitespace via A1)
+- [Phase 01-foundation]: Atomic config write = temp-in-A_ScriptDir + `MoveFileExW(...,0x1)` (MOVEFILE_REPLACE_EXISTING); AHK `FileMove` banned on the save path (RESEARCH NOTE 2). Config path is A_ScriptDir-anchored (never cwd). Lazy-write: no file created merely by launching
+- [Phase 01-foundation]: Phase 0 DPI probe-and-fallback block lifted verbatim as the first executable code of src/WinMouse.ahk; corrupt config preserved as winmouse.config.corrupt-<A_NowUTC>.json + modal MsgBox + empty-defaults start
+- [Roadmap]: IMG-05 added 2026-05-19 (user scope decision) — image-click gains an optional bounded wait-for-appearance (poll up to N ms, click on first confident match, else fail-fast); mapped to Phase 5
 
 ### Pending Todos
 
@@ -80,15 +87,15 @@ None yet.
 
 ### Blockers/Concerns
 
-[Issues that affect future work]
+[Issues that affect future work — none are autonomous-blocking; all are tracked operator UAT or known forward concerns]
 
-- DPI-awareness API path on exact build 14393 unconfirmed — must be resolved in Phase 0 before Phase 1 completes
-- AHK-compiled exe AV/AppLocker acceptability on the specific corporate image unconfirmed — Phase 0 deliverable; Go fallback pre-researched
-- FindText `err0`/`err1` threshold tuning is empirical — can only be calibrated on the real target in Phase 5
-- UIPI: cannot drive elevated/admin windows as a standard user — permanent product boundary, document in Phase 0
+- Operator on-target UAT pending for Phase 0 (00-HUMAN-UAT.md) and Phase 1 (01-HUMAN-UAT.md): unsigned-exe launch + coordinate round-trip (P0), and build/launch + USB/shortcut/Run-dialog portability + missing/corrupt config + read-only loud-fail (P1). Static contracts are fully met (check-spike.sh + check-foundation.sh green); behavioral truth is `human_needed` by design (Phase 0 precedent — static green is NOT the phase gate). Tracked as UAT debt, surfaces in /gsd-progress and /gsd-audit-uat. NOT a blocker for autonomous phase progression.
+- AHK-compiled exe AV/AppLocker acceptability on the specific corporate image — folds into the Phase 0/1 operator UAT above; Go zero-CGO fallback pre-researched if hard-blocked.
+- FindText `err0`/`err1` threshold tuning is empirical — can only be calibrated on the real target in Phase 5 (Image-Click). Forward concern, addressed when Phase 5 runs.
+- UIPI: cannot drive elevated/admin windows as a standard user — permanent product boundary, already documented (PROJECT.md Constraints/Out of Scope + docs/PHASE0-FINDINGS.md). Closed; no open action.
 
 ## Session Continuity
 
-Last session: 2026-05-18T11:10:59.873Z
-Stopped at: Completed 00-02-PLAN.md
+Last session: 2026-05-19 (/gsd-autonomous --from 1)
+Stopped at: Phase 01 (Foundation) complete — 3/3 plans, code-review clean (3 warnings fixed), verification human_needed (01-HUMAN-UAT.md). Next: Phase 02 (Hook Engine).
 Resume file: None
