@@ -35,11 +35,21 @@ top-level envelope needed to prove persistence round-trips.
   so later schema changes are non-breaking (a future loader can migrate on
   `version`). The `bindings` array is empty/opaque in this phase — its element
   schema is defined by later phases.
-- JSON parser: vendor **`cJson.ahk`** (G33kDude, AHK v2 branch) as a single
-  `#Include`d file — CLAUDE.md primary "Always" choice; degrades to pure AHK,
-  needs no DLL, so it does not break the single-exe constraint.
-- On-disk format is **pretty-printed (2-space indent)** — CLAUDE.md states the
-  config is hand-editable by QA engineers.
+- JSON parser: vendor **`cJson.ahk`** (G33kDude) as a single `#Include`d file —
+  CLAUDE.md primary "Always" choice. **Vendor the release/Dist single-file
+  asset `2.1.0/JSON.ahk`** (MCode pre-baked as base64, no DLL, no C compiler,
+  Ahk2Exe-safe), **NOT** the `Src/` tree (the `v2` branch `Src/JSON.ahk`
+  `#Include`s `MCL.ahk` and runtime-compiles C — that breaks the single-exe
+  constraint). Pin release tag `2.1.0` in a vendoring comment. (RESEARCH NOTE 3.)
+- On-disk format is **pretty-printed via cJson's native indent** —
+  `JSON.Dump(cfg, true)`. cJson v2's `pretty` is a **boolean, not an
+  indent-width**; configurable indent is unimplemented upstream. The earlier
+  "2-space" specific is **relaxed** to "cJson native indent" (RESEARCH NOTE 1,
+  user-decided 2026-05-19: accept native pretty — no parser swap, no
+  hand-rolled formatter). The config stays human-editable regardless of the
+  exact whitespace char; the operator confirms the actual indent once by
+  inspecting a real round-trip file (Assumption A1). Do **not** pass any
+  numeric/string indent argument to `JSON.Dump`.
 - **Lazy write:** the tool starts with in-memory empty defaults and does **not**
   create the config file just by launching. The file is written only on the
   first save. This keeps launch safe on read-only / USB media and satisfies
@@ -137,7 +147,12 @@ top-level envelope needed to prove persistence round-trips.
 - Config filename: `winmouse.config.json`; corrupt backup pattern:
   `winmouse.config.corrupt-<UTC-timestamp>.json`.
 - Versioned config envelope `{ "version": 1, "bindings": [] }`.
-- Atomic write = temp file in the same directory + rename over target.
+- Atomic write = temp file in the same directory + atomic same-volume replace
+  via `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING=0x1)` — **not** AHK
+  `FileMove` (FileMove deletes-then-moves: a crash mid-replace destroys the
+  config, the exact SC-5 failure). (RESEARCH NOTE 2.)
+- cJson serialize call is `JSON.Dump(cfg, true)` (boolean pretty). No indent
+  argument. Vendored from cJson release `2.1.0/JSON.ahk` (Dist single file).
 - DPI fallback order is fixed and already proven:
   `SetProcessDpiAwarenessContext` → `SetProcessDpiAwareness` →
   `SetProcessDPIAware` (the proven path on build 14393).
