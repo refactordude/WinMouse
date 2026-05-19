@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Phase 02 (Hook Engine) complete — 3/3 plans, code-review clean (1 critical + 6 warnings fixed over 3 iters), verification human_needed (02-HUMAN-UAT.md). User inserted Phase 2.1 (General-Key Triggers, TRIG-05). Next: Phase 2.1."
-last_updated: "2026-05-19T08:30:00.000Z"
-last_activity: 2026-05-19 -- Phase 2 complete; TRIG-05 / Phase 2.1 inserted (user scope decision)
+stopped_at: "Phase 02 (Hook Engine) complete — 3/3 plans, code-review clean (1 critical + 6 warnings fixed over 3 iters), verification human_needed (02-HUMAN-UAT.md). User inserted Phase 2.1 (General-Key Triggers, TRIG-05). Next: Phase 2.1, then Phase 3."
+last_updated: "2026-05-19T07:30:33.183Z"
+last_activity: 2026-05-19 -- Phase 2.1 planning complete
 progress:
   total_phases: 8
   completed_phases: 3
-  total_plans: 8
+  total_plans: 11
   completed_plans: 8
-  percent: 38
+  percent: 73
 ---
 
 # Project State
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 
 Phase: 2.1
 Plan: Not started
-Status: Phase 02 (Hook Engine) complete — verification human_needed (02-HUMAN-UAT.md, tracked). Next: inserted Phase 2.1 (General-Key Triggers, TRIG-05), then Phase 3.
-Last activity: 2026-05-19 -- Phase 2 complete; Phase 2.1 inserted
+Status: Ready to execute
+Last activity: 2026-05-19 -- Phase 2.1 planning complete
 
 Progress: [████░░░░░░] 38% (3 of 8 phases delivered: 00, 01, 02 — all with operator UAT pending; Phase 2.1 inserted)
 
