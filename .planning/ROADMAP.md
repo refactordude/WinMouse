@@ -67,7 +67,7 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-2 checks 12-19 (EXPECTED-RED) + new docs/PHASE2-TEST-PROTOCOL.md operator protocol
+- [x] 02-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-2 checks 12-19 (EXPECTED-RED) + new docs/PHASE2-TEST-PROTOCOL.md operator protocol
 - [ ] 02-02-PLAN.md — State object + InstallKeybdHook + RegisterTriggers (Pattern 1, NumLock-safe $-forced triggers) + RegisterPanic/PanicHandler (Pattern 2, $Pause+$CtrlBreak); checks 12-17 green
 - [ ] 02-03-PLAN.md — WorkerTick stub (Pattern 3 single-flight + ReleaseHeldModifiers_Stub contract) + Watchdog/heartbeat re-arm (Pattern 4); finalize gate 12-19 MUST-PASS
 
