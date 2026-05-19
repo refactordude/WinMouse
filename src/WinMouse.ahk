@@ -442,9 +442,21 @@ RegisterTriggers() {
                 throw ValueError("binding '" nm "': missing 'mod' or 'key'")
             mod := b["mod"]                 ; "^" | "!" | "+"  (neutral L/R)
             on  := b["key"]                 ; NumLock-ON numpad name
+            ; WR-01R: "mod" is the OTHER interpolated untrusted field. A
+            ; hand-edited JSON array/object/number "mod" makes mod an AHK
+            ; Array/Map/Object; the `==` guard below is throw-safe (object
+            ; vs string is just false), but interpolating that object into
+            ; the throw message would itself TypeError ("No object to string
+            ; conversion") while BUILDING the diagnostic -- the same WR-01R
+            ; failure class as a non-string "name", for a different field.
+            ; Coerce a display-only copy FIRST so the message is always
+            ; constructible for ANY JSON value shape. Cfg is NOT mutated
+            ; (WR-02 corrupt-preserve stance); only the local copy is normed.
+            modDisp := (mod is String || mod is Number)
+                ? String(mod) : "(invalid mod type)"
             if !(mod == "^" || mod == "!" || mod == "+")
                 throw ValueError("binding '" nm "': mod must be ^ ! or +"
-                    . " (got '" mod "')")
+                    . " (got '" modDisp "')")
             ; HkPrefix returns the canonical literal-leading "$^"/"$!"/"$+"
             ; token (gate checks 13/15 anchor to that exact shape: $-forced,
             ; no ~, no *, exactly one neutral L/R modifier). The numpad key
