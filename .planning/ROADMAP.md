@@ -85,7 +85,7 @@ Plans:
 
 Plans:
 - [x] 02.1-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with checks 21-25 (EXPECTED-RED, p21red deferral) + Phase-1 md5-freeze anchor + extend PHASE2-TEST-PROTOCOL.md with SC-6 general-key scenario
-- [ ] 02.1-02-PLAN.md — Source generalization: combination-aware HkPrefix + ClassifyAndValidate + numpad/general two-arm registration in RegisterTriggers (Phase-2 region only, additive)
+- [x] 02.1-02-PLAN.md — Source generalization: combination-aware HkPrefix + ClassifyAndValidate + numpad/general two-arm registration in RegisterTriggers (Phase-2 region only, additive)
 - [ ] 02.1-03-PLAN.md — Finalize gate: flip checks 21-25 to MUST-PASS + negative tests (Phase-2.1 hard-fail + Phase-2 regression guards still hold)
 
 ### Phase 3: Input Injection
