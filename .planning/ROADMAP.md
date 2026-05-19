@@ -50,7 +50,7 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Wave 0 substrate: vendor cJson.ahk 2.1.0 Dist + static gate + operator protocol
+- [x] 01-01-PLAN.md — Wave 0 substrate: vendor cJson.ahk 2.1.0 Dist + static gate + operator protocol
 - [ ] 01-02-PLAN.md — src/WinMouse.ahk DPI-first bootstrap + lazy LoadConfig/corrupt-preserve + evolved build.bat
 - [ ] 01-03-PLAN.md — atomic SaveConfig (MoveFileExW REPLACE) + read-only loud-fail + finalize gate
 
