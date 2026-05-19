@@ -53,6 +53,15 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # OVER -- the former p2red()/p2_red EXPECTED-RED mechanism is removed and
 # checks 12-20 are ordinary MANDATORY checks counted in `fails` (mirrors
 # Plan 01-03 finalizing the Phase-1 atomic-save deferral 8-9 to MUST-PASS).
+# --- Phase-2.1 wave-deferral (RE-INTRODUCED; mirrors the pre-Plan-02-03
+#     Phase-2 p2red/p2_red mechanism). Checks 21-25 assert source delivered
+#     by Plan 02.1-02; until then they are EXPECTED-RED and must NOT fail
+#     the gate. Plan 02.1-03 (last Phase-2.1 wave) flips p21red()->fail()
+#     and removes this block, mirroring Plan 01-03 finalizing 8-9 and Plan
+#     02-03 finalizing 12-20. p21_red is reported informationally and is
+#     deliberately NOT part of the exit-0 condition.
+p21_red=0
+p21red() { printf '  RED   %s\n' "$1"; p21_red=$((p21_red + 1)); }
 
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
@@ -60,7 +69,10 @@ echo " Substitutes for an unavailable AHK v2 linter on the Linux box."
 echo " SC-1/SC-3/SC-4/SC-5 behavioral truth is operator-verified"
 echo " (human_needed) -- docs/PHASE1-TEST-PROTOCOL.md."
 echo " As of Plan 01-03 (last Phase-1 wave) ALL checks 1-11 MUST"
-echo " PASS; there are no EXPECTED-RED checks remaining for Phase 1."
+echo " PASS; as of Plan 02-03 ALL checks 12-20 MUST PASS too."
+echo " Phase-2.1 checks 21-25 are EXPECTED-RED (wave-deferred,"
+echo " delivered by Plan 02.1-02, finalized MUST-PASS by Plan"
+echo " 02.1-03) -- they do NOT gate exit 0 in this wave."
 echo "============================================================"
 
 # --- 1. cJson vendored single-file (this plan, Wave 0) ----------------------
@@ -443,6 +455,125 @@ else
 fi
 
 echo "------------------------------------------------------------"
+echo " PHASE 2.1 (General-Key Triggers) checks 21-25 -- EXPECTED-RED"
+echo " until Plan 02.1-02 delivers the generalized source; Plan"
+echo " 02.1-03 finalizes them MUST-PASS. Static green is NOT the"
+echo " Phase-2.1 gate -- SC-6 behavior is human_needed via"
+echo " docs/PHASE2-TEST-PROTOCOL.md (TRIG-05)."
+
+# Plan-02.1-02 DELIVERY SENTINEL: the generalized source delivered by Plan
+# 02.1-02 is the FIRST source to carry a multi-modifier GENERAL $-prefix
+# ($^! / $^+ / $!+ / $^!+). Until that source lands the WHOLE Phase-2.1
+# contract (21-25) is undelivered, so ALL FIVE checks are EXPECTED-RED as a
+# coherent set (mirrors the Phase-2 12-20 wave-deferral: the whole set
+# defers together, then Plan 02.1-03 finalizes the whole set to MUST-PASS).
+# WITHOUT this sentinel checks 22/24/25 would falsely PASS against the
+# Phase-2-ONLY source (no #/~/* + numpad families + clean handlers are
+# already true pre-generalization) and break the documented all-of-21-25
+# EXPECTED-RED contract. This TIGHTENS, never loosens: a #/~/* in a trigger
+# still fails check 22 (the negative guards are AND-ed, not replaced) --
+# RESEARCH NOTE 1 / Pitfall 4 preserved. Plan 02.1-03 removes this gating
+# along with the p21red() block when it flips 21-25 to fail()/MUST-PASS.
+p21_delivered=0
+if [ -f "$MAIN" ] \
+   && grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$(\^!|\^\+|!\+|\^!\+)' "$MAIN"; then
+    p21_delivered=1
+fi
+
+# --- 21. Multi-modifier GENERAL $-prefix generated (>=2 of ^!+, $ first) -
+# RESEARCH NOTE 1 / Pitfall 4: leaves Phase-2 checks 13/15 byte-identical
+# (they still pass for "$^!"... because the first symbol after $ is
+# [\^!+]); the >=2-symbol general prefix is asserted as a NEW check.
+if [ -f "$MAIN" ] \
+   && grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$(\^!|\^\+|!\+|\^!\+)' "$MAIN"; then
+    pass "21. multi-modifier general \$-prefix (\$^! / \$^+ / \$!+ / \$^!+) generated (TRIG-05; NOTE 1)"
+else
+    p21red "21. multi-modifier general \$-prefix missing (EXPECTED-RED until Plan 02.1-02; TRIG-05)"
+fi
+
+# --- 22. NO Win (#) modifier in any trigger registration; ~/* still
+#         forbidden (re-assert; tighten never loosen -- RESEARCH NOTE 1) ---
+if [ -f "$MAIN" ] && [ "$p21_delivered" = 1 ] \
+   && ! grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$?[<>]?#' "$MAIN" \
+   && ! grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$?~' "$MAIN" \
+   && ! grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$?\*' "$MAIN"; then
+    pass "22. no Win(#)/~/* in any Hotkey trigger registration (anti-clobber; NOTE 1)"
+else
+    p21red "22. Win(#) or ~ or * present in a trigger registration (EXPECTED-RED until Plan 02.1-02; TRIG-05)"
+fi
+
+# --- 23. Modifier-count + Win + zero/general validation present, routed
+#         through the EXISTING WR-01R/02/04 skip-diagnose path (reuse,
+#         not a new surface) ----------------------------------------------
+if [ -f "$MAIN" ] \
+   && grep -qF 'is not an accepted modifier' "$MAIN" \
+   && grep -qiE 'at least (one|two)|>=[[:space:]]*[12]|TWO of Ctrl' "$MAIN" \
+   && grep -qE 'bad[[:space:]]*\.=' "$MAIN" \
+   && grep -qE 'MsgBox\([^)]*bad|bad[^(]*MsgBox' "$MAIN"; then
+    pass "23. modifier-count/Win/zero validation + reuse of bad.=/aggregated MsgBox (TRIG-05; Pitfall 6)"
+else
+    p21red "23. validator/diagnostic strings or reuse-of-bad/MsgBox missing (EXPECTED-RED until Plan 02.1-02; TRIG-05)"
+fi
+
+# --- 24. Numpad NOT regressed: both NumLock families still referenced,
+#         NumpadOffAlias still present, a numpad $<mod>...Numpad
+#         registration still present (relaxed >=1, same mechanics) --------
+if [ -f "$MAIN" ] && [ "$p21_delivered" = 1 ] \
+   && grep -qE 'Numpad[0-9]' "$MAIN" \
+   && grep -qE 'Numpad(Ins|End|Down|PgDn|Left|Clear|Right|Home|Up|PgUp|Del)' "$MAIN" \
+   && grep -qF 'NumpadOffAlias' "$MAIN" \
+   && grep -qE 'Hotkey[[:space:]].*\$[\^!+].*Numpad|"\$[\^!+]"[[:space:]]*[^,]*Numpad|pfx[[:space:]]+on' "$MAIN"; then
+    pass "24. numpad path not regressed: ON+OFF families + NumpadOffAlias + numpad registration intact (TRIG-01..03)"
+else
+    p21red "24. numpad path regression risk (EXPECTED-RED until Plan 02.1-02 confirms no-regression; TRIG-01..03)"
+fi
+
+# --- 25. The 3 hook handlers stay forbidden-token-clean (re-run the
+#         check-17 awk body-extraction) AND Phase-1 region BYTE-FROZEN ----
+# Reuse the EXACT check-17 sanitize+brace-walk awk over the 3 handlers,
+# then assert the Phase-1 md5. Both must hold.
+if [ -f "$MAIN" ]; then
+    forbidden25='Sleep|Send|MsgBox|FileRead|FileOpen|FileAppend|JSON\.|KeyWait'
+    h25_clean=1
+    h25_found=0
+    for fn in TriggerHandler TriggerUpHandler PanicHandler; do
+        start=$(grep -nE "^[[:space:]]*${fn}\\(" "$MAIN" | head -1 | cut -d: -f1 || true)
+        [ -n "$start" ] || continue
+        h25_found=1
+        body=$(awk -v s="$start" '
+            function sanitize(line,   out) {
+                out = ""
+                gsub(/"[^"]*"/, "\"\"", line)
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            {
+                if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print c
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
+        if printf '%s\n' "$body" | grep -qE "($forbidden25)"; then
+            h25_clean=0
+        fi
+    done
+    p1md5=$(sed -n '1,295p' "$MAIN" | md5sum | cut -d' ' -f1 || true)
+    if [ "$p21_delivered" = 1 ] && [ "$h25_found" = 1 ] && [ "$h25_clean" = 1 ] \
+       && [ "$p1md5" = "9268f2bf9db99dc28534cb4b6dc83a7d" ]; then
+        pass "25. 3 hook handlers token-clean (generalization added no token) + Phase-1 1-295 md5 frozen (9268f2...)"
+    else
+        p21red "25. handler-body unclean OR Phase-1 md5 != 9268f2bf9db99dc28534cb4b6dc83a7d OR generalized source not yet delivered (EXPECTED-RED until Plan 02.1-02; got md5=$p1md5)"
+    fi
+else
+    p21red "25. \$MAIN absent for handler-scan/md5 (EXPECTED-RED until Plan 02.1-02)"
+fi
+
+echo "------------------------------------------------------------"
 echo "Reminder: static green != on-target proof. Phase-1"
 echo "SC-1/SC-3/SC-4/SC-5 remain human_needed until the operator"
 echo "results template in docs/PHASE1-TEST-PROTOCOL.md is returned;"
@@ -458,9 +589,21 @@ echo "all checks 12-20 MUST PASS too (incl. check 20's TRIG-04"
 echo "up-edge guard) -- there are NO EXPECTED-RED checks remaining"
 echo "for ANY phase (the Phase-2 wave-deferral is finalized,"
 echo "mirroring the Phase-1 atomic-save 8-9 finalize)."
-# As of Plan 01-03 / 02-03 nothing is legitimately deferred: any remaining
-# RED is a genuinely-missing artifact (src/WinMouse.ahk / build.bat absent)
-# and is a HARD failure; every Phase-2 violation now increments `fails`.
+# As of Plan 01-03 / 02-03 nothing is legitimately deferred for Phase 0/1/2:
+# any remaining `expected_red` RED is a genuinely-missing artifact
+# (src/WinMouse.ahk / build.bat absent) and is a HARD failure; every Phase-2
+# violation increments `fails`. Phase-2.1 RE-INTRODUCES a SEPARATE deferral
+# counter `p21_red` (checks 21-25) with DISTINCT semantics -- it is
+# informational and is deliberately NOT in the exit-0 condition until Plan
+# 02.1-03 finalizes 21-25 to MUST-PASS.
+if [ "$p21_red" -gt 0 ]; then
+    echo "------------------------------------------------------------"
+    echo "NOTE: $p21_red Phase-2.1 check(s) EXPECTED-RED -- the"
+    echo "generalized source is delivered by Plan 02.1-02 and these"
+    echo "checks are finalized to MUST-PASS by Plan 02.1-03. This is a"
+    echo "documented wave-deferral (mirrors Phase-1 8-9 / Phase-2 12-20),"
+    echo "NOT a contract violation; the gate still exits 0."
+fi
 if [ "$expected_red" -gt 0 ]; then
     echo "ERROR: $expected_red check(s) RED -- a required artifact is"
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
@@ -468,7 +611,10 @@ if [ "$expected_red" -gt 0 ]; then
 fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
     echo "RESULT: ALL static checks 1-20 PASS (Phase-1 + Phase-2 static"
-    echo "contract met; behavioral SCs stay human_needed -- not the gate)."
+    echo "contract met); checks 21-25 are Phase-2.1 EXPECTED-RED"
+    echo "(wave-deferred, finalized by Plan 02.1-03 -- not in the exit"
+    echo "condition this wave); behavioral SCs stay human_needed -- not"
+    echo "the gate. The Phase-2.1 gate is SC-6 in the operator protocol."
     exit 0
 else
     total=$((fails + expected_red))
