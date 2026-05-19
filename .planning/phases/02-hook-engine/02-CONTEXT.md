@@ -83,6 +83,18 @@ authoring it is later.
   semantics) so the app under test can never swallow it and it fires even
   during a running send. The key is fixed for Phase 2; making it
   user-configurable is deferred (later phase).
+- **Pause/Break scancode-quirk handling (RESEARCH NOTE 2, user-decided
+  2026-05-19):** register **BOTH `$Pause` AND `$CtrlBreak`** to the panic
+  handler — while Ctrl is held, Pause emits the CtrlBreak keycode, so
+  `$CtrlBreak` is required for panic to fire with Ctrl down (KeyList.htm
+  quirk). The inverse edge (Ctrl+NumLock impersonates Pause and could
+  *spuriously* abort) is **accepted as documented behavior — no extra
+  disambiguation guard**: it requires a contrived Ctrl+NumLock action, a
+  spurious abort is fail-safe (it only stops input, never mis-clicks), and any
+  scancode disambiguation risks suppressing a *real* panic, which violates
+  "panic must win unconditionally" (CLAUDE.md). The operator protocol must
+  test panic (a) alone, (b) during a running sequence, (c) with Ctrl held,
+  and (d) record the Ctrl+NumLock interaction as a known/accepted edge.
 - Abort propagation: the panic handler sets a **global atomic abort flag
   synchronously inside the hook callback** and **swallows the key** (SC-4).
   The worker checks the abort flag **between every step and inside/around
