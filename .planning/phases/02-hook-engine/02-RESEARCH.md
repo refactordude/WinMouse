@@ -378,21 +378,26 @@ Watchdog() {
 
 **Note:** A1 is the only externally-uncertain item and it does not affect any task — the entire design philosophy is "sub-millisecond handler, far below any conceivable timeout," so the precise default is immaterial to the plan. A2/A3 are flagged into the operator protocol (soak + panic-timing), consistent with Phase 0/1's "behavioral truth is human_needed" precedent.
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+> All three resolved before/at planning — none gate Phase 2. Dispositions recorded inline so the planner/checker can confirm closure.
 
 1. **Exact `LowLevelHooksTimeout` default on Windows 10 1607 LTSB**
    - What we know: max is 1000 ms on 1709+; 1607 is pre-1709 so uncapped-by-that-rule; the registry key/path is confirmed.
    - What's unclear: the numeric *default* when the value is absent (commonly cited as ~300 ms; not on the official MS page checked).
+   - **RESOLVED: immaterial — the hook handler is sub-millisecond regardless (flag-set + one-slot handoff under `Critical -1`), so the precise default does not change any task or any line of code. Do NOT bake a number into code/plan prose. The operator OPTIONALLY records the `HKCU\Control Panel\Desktop\LowLevelHooksTimeout` registry value in the Phase-2 findings (one diagnostic line in docs/PHASE2-TEST-PROTOCOL.md) for completeness only.**
    - Recommendation: Irrelevant to the design (sub-ms handler). Do NOT bake a number into code/plan prose. Optionally have the operator read `HKCU\Control Panel\Desktop\LowLevelHooksTimeout` on the target and record it in the Phase-2 findings (one extra protocol line — see Validation/Operator section).
 
 2. **Ctrl+NumLock spurious-panic guard (RESEARCH NOTE 2 detail)**
    - What we know: with Ctrl held, NumLock emits the Pause keycode → could spuriously trigger a bare `Pause` panic.
    - What's unclear: whether the user wants WinMouse to actively *suppress* this interaction or accept it as a documented quirk (Pause panic key is fixed for Phase 2; user-configurable deferred).
+   - **RESOLVED: user-decided 2026-05-19 (locked in 02-CONTEXT.md "Panic Key & Abort Semantics") — register `$Pause` + `$CtrlBreak` so panic fires with Ctrl held, and ACCEPT the Ctrl+NumLock→Pause edge as documented fail-safe behavior with NO extra disambiguation guard (a spurious abort only stops input, never mis-clicks; a guard would risk suppressing a REAL panic, violating "panic must win unconditionally"). The operator protocol SC-4(e) records the Ctrl+NumLock interaction as a known/accepted edge.**
    - Recommendation: Surface as RESEARCH NOTE 2 for the planner/user. Default stance: register `$Pause` + `$CtrlBreak` (so Ctrl+Pause works); document the Ctrl+NumLock→Pause interaction as a known quirk in the operator protocol; do NOT add extra suppression logic in Phase 2 unless the user asks (would add hook-time complexity for an edge case).
 
 3. **Per-binding vs single-dispatch hotkey registration (RESEARCH NOTE 4 detail)**
    - What we know: both are valid; `Hotkey()` is the right tool for config-driven keys; double-colon is faster but compile-time only.
    - What's unclear: whether the planner prefers one shared `TriggerHandler` for all bindings (handler reads `ThisHotkey`, indexes `Cfg` for O(1) lookup) vs distinct closures per binding.
+   - **RESOLVED: Claude's discretion (explicitly delegated by 02-CONTEXT.md "Claude's Discretion") — one shared `TriggerHandler` + an O(1) `TriggerIndex` map from the normalized `$<mod><name>` hotkey string → the source binding, built once at registration. Keeps the hook path constant-time and trivial; chosen and embedded in Plan 02-02.**
    - Recommendation: One shared `TriggerHandler` + an O(1) index from normalized hotkey-string → binding built once at registration (Claude's discretion per CONTEXT.md). Keeps the hook path constant-time and trivial.
 
 ## Validation Architecture
