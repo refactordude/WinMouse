@@ -504,3 +504,106 @@ PanicHandler(ThisHotkey) {
 }
 
 RegisterPanic()
+
+; Pattern 3 (02-RESEARCH.md, verbatim). OFF-HOOK single-flight worker --
+; PHASE-2 STUB. Owns ALL sequence-body execution; the hook NEVER runs a
+; sequence, it only fills State.Job. The worker enforces single-flight and
+; polls State.Abort. This is the CONTEXT.md-locked Phase-2 boundary: it
+; proves dispatch + single-flight + abort + exposes the modifier-release
+; CONTRACT hook point. Real step execution is Phase 4; the actual key
+; release on abort is Phase 3. This is a CONTRACT stub, NOT a simplified
+; placeholder to be "wired later" -- the contract IS the deliverable.
+; MsgBox/Sleep ARE permitted here (this is a SetTimer pseudo-thread, NOT a
+; hook handler -- gate check 17 only scans TriggerHandler/TriggerUpHandler/
+; PanicHandler). NOTE: the worker single-flight gate (State.Running) is the
+; "re-trigger WHILE running is dropped" half of TRIG-04; it is ORTHOGONAL
+; to the Plan 02-02 State.Pressed up-edge guard (the "held key fires once
+; until key-up, independent of stub duration" half). BOTH are required.
+WorkerTick() {
+    global State
+    if (State.Running || !State.Job)
+        return
+    State.Running := true                   ; single-flight gate CLOSES
+    job := State.Job
+    State.Job := 0
+    State.Abort := false                    ; fresh run
+    try {
+        ; --- STUB sequence loop: Phase 4 replaces this body with real
+        ;     step dispatch (small SendInput batches). The stub proves the
+        ;     control contract only. ---
+        loop 20 {
+            if (State.Abort)                ; checked BETWEEN every step
+                break
+            ; Bounded inter-step wait. Phase 4's real waits (ACT-05) MUST
+            ; also poll State.Abort inside the wait (SAFE-01). The stub
+            ; uses a short bounded sleep here purely to make the abort
+            ; window observable to the operator -- this is OFF-hook so it
+            ; does NOT violate the hook-discipline invariant.
+            Sleep 50
+        }
+    } finally {
+        ; CONTRACT (Phase 2 DEFINES, Phase 3 IMPLEMENTS): on abort OR normal
+        ; end, every modifier the injector pressed is released here so no
+        ; Ctrl/Alt/Shift is left stuck. The stub exposes this hook point;
+        ; no real release yet (Phase 3 injector fills it).
+        ReleaseHeldModifiers_Stub()
+        State.Running := false              ; single-flight gate OPENS
+    }
+}
+
+; CONTRACT hook point (02-CONTEXT.md / 02-RESEARCH.md Pattern 3). Phase 3
+; (injector) replaces the body with the real "release every modifier the
+; injector pressed" implementation. Defined here so the abort/cleanup
+; contract is stable and statically present from Phase 2 onward.
+ReleaseHeldModifiers_Stub() {
+    ; Phase 2: intentionally empty -- the injector that presses modifiers
+    ; does not exist until Phase 3, so there is nothing to release yet.
+    ; The CONTRACT is: WorkerTick's finally ALWAYS calls this exactly once
+    ; per run (abort or normal end). Phase 3 implements the body.
+}
+
+; Pattern 4 (02-RESEARCH.md, verbatim). Heartbeat + low-frequency watchdog.
+; RESEARCH NOTE 3 / Pitfall 4: hook loss is OS-silent and UNQUERYABLE --
+; there is NO reliable "is my hook installed?" API. The RECOVERY is an
+; UNCONDITIONAL periodic defensive InstallKeybdHook(true, true) (Force =
+; uninstall+reinstall with precedence; idempotent, cheap). The HooksLost
+; flag is a BEST-EFFORT inference (long unexplained heartbeat silence) for
+; the Phase-6 tray + a debounced MsgBox/log -- it is NOT the recovery
+; mechanism and re-arm is NEVER gated on it. ~3000 ms (Assumption A3,
+; tunable; operator soak watches for an input hiccup).
+global HooksLostNotified := false
+Watchdog() {
+    global State, HooksLostNotified
+    InstallKeybdHook true, true             ; UNCONDITIONAL defensive re-arm
+    ; Best-effort HooksLost inference for the SIGNAL only (NOT recovery):
+    ; if input has been happening system-wide but our hook heartbeat has
+    ; not advanced for a long, unexplained span, infer probable loss. This
+    ; is heuristic by design (loss is unqueryable). Debounced so the MsgBox
+    ; fires at most once until the heartbeat recovers.
+    silentMs := A_TickCount - State.Heartbeat
+    sysActive := (A_TimeIdle < 60000)       ; user was active in last 60s
+    if (State.Heartbeat != 0 && sysActive && silentMs > 120000) {
+        if (!State.HooksLost) {
+            State.HooksLost := true
+            if (!HooksLostNotified) {
+                HooksLostNotified := true
+                ; OFF-hook: MsgBox/log permitted here (not a hook handler).
+                MsgBox("WinMouse: the global keyboard hook appears to have"
+                     . " been dropped by Windows and was automatically"
+                     . " re-armed. If triggers stop working, restart"
+                     . " WinMouse.", "WinMouse — hooks lost (auto re-armed)"
+                     , 0x30)
+            }
+        }
+    } else if (silentMs <= 120000 && State.HooksLost) {
+        State.HooksLost := false            ; recovered; re-arm the notice
+        HooksLostNotified := false
+    }
+}
+
+; Wire the off-hook pseudo-threads. WorkerTick drains the one-slot job;
+; Watchdog defensively re-arms. Both run even while the script is busy
+; (SetTimer.htm). Periods are Claude's discretion (02-CONTEXT.md); worker
+; tight enough for low dispatch latency, watchdog low-frequency (A3).
+SetTimer WorkerTick, 25
+SetTimer Watchdog, 3000
