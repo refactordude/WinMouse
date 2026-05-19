@@ -429,8 +429,14 @@ IsNumpadName(key) {
 IsGeneralName(key) {
     if !(key is String)
         return false
+    ; IN-01: AHK v2 key names are case-insensitive, so a hand-edited
+    ; config "key":"f1" is a valid Hotkey -- match the Fn branch
+    ; case-insensitively (i) so f1..f24 / F1..F24 are both accepted.
+    ; Anchors (^...$) and the top-row-digit vs NumpadN disambiguation
+    ; are kept intact -- the class is NOT broadened beyond A-Z /
+    ; F1-F24 / top-row 0-9.
     return RegExMatch(key, "^[A-Za-z]$")
-        || RegExMatch(key, "^F([1-9]|1[0-9]|2[0-4])$")
+        || RegExMatch(key, "i)^F([1-9]|1[0-9]|2[0-4])$")
         || RegExMatch(key, "^[0-9]$")
 }
 
