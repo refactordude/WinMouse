@@ -401,40 +401,66 @@ HkPrefix(mod) {
 RegisterTriggers() {
     global Cfg, NumpadOffAlias, TriggerIndex
     bad := ""
+    ; WR-04: detect duplicate/colliding trigger registrations. AHK's
+    ; Hotkey() re-registering the SAME key string does NOT throw -- the
+    ; second silently wins, so the first binding becomes unreachable with no
+    ; diagnostic ("my binding does nothing"). Cfg.bindings is untrusted
+    ; hand-edited input, so a duplicate (or a NumLock-OFF alias colliding
+    ; with another binding's NumLock-ON name) is a realistic authoring
+    ; mistake. Track every registered key string and surface a collision in
+    ; the aggregated diagnostic instead of silently overwriting.
+    seen := Map()
     for b in Cfg.bindings {
         try {
+            ; WR-02: Cfg.bindings is UNTRUSTED hand-edited input. cJson maps
+            ; JSON objects to AHK Map; a non-object element (bare string /
+            ; number) or one missing "mod"/"key" must be a DELIBERATE,
+            ; diagnosed skip -- NOT an opaque KeyError. Defensively probe the
+            ; shape before indexing so the per-binding diagnostic is the
+            ; actionable field-name message, never a secondary "Item has no
+            ; value" thrown while building it. We do NOT mutate Cfg here
+            ; (corrupt-preserve philosophy): just skip + record.
+            ; WR-01: build the name without a second UNGUARDED index -- a
+            ; malformed binding is a likely correlate of an absent "name", so
+            ; a raw b["name"] in the throw message would itself throw.
+            nm := (b is Map && b.Has("name")) ? b["name"] : "<unnamed>"
+            if !(b is Map)
+                throw ValueError("binding '" nm "': not an object"
+                    . " (each binding must be a JSON object with 'mod'/'key')")
+            if !(b.Has("mod") && b.Has("key"))
+                throw ValueError("binding '" nm "': missing 'mod' or 'key'")
             mod := b["mod"]                 ; "^" | "!" | "+"  (neutral L/R)
             on  := b["key"]                 ; NumLock-ON numpad name
             if !(mod == "^" || mod == "!" || mod == "+")
-                throw ValueError("binding '" b["name"] "': mod must be ^ ! or +")
-            switch mod {                    ; literal "$^"/"$!"/"$+" per Pattern 1
-            case "^":
-                Hotkey "$^" on,        TriggerHandler    ; NumLock-ON; $ forces hook
-                Hotkey "$^" on " up",  TriggerUpHandler  ; paired key-UP (Pitfall 2)
-                onHk := "$^" on
-                if NumpadOffAlias.Has(on) {
-                    Hotkey "$^" NumpadOffAlias[on],       TriggerHandler   ; NumLock-OFF
-                    Hotkey "$^" NumpadOffAlias[on] " up", TriggerUpHandler ; its key-UP
-                    TriggerIndex["$^" NumpadOffAlias[on]] := b
-                }
-            case "!":
-                Hotkey "$!" on,        TriggerHandler
-                Hotkey "$!" on " up",  TriggerUpHandler
-                onHk := "$!" on
-                if NumpadOffAlias.Has(on) {
-                    Hotkey "$!" NumpadOffAlias[on],       TriggerHandler
-                    Hotkey "$!" NumpadOffAlias[on] " up", TriggerUpHandler
-                    TriggerIndex["$!" NumpadOffAlias[on]] := b
-                }
-            case "+":
-                Hotkey "$+" on,        TriggerHandler
-                Hotkey "$+" on " up",  TriggerUpHandler
-                onHk := "$+" on
-                if NumpadOffAlias.Has(on) {
-                    Hotkey "$+" NumpadOffAlias[on],       TriggerHandler
-                    Hotkey "$+" NumpadOffAlias[on] " up", TriggerUpHandler
-                    TriggerIndex["$+" NumpadOffAlias[on]] := b
-                }
+                throw ValueError("binding '" nm "': mod must be ^ ! or +"
+                    . " (got '" mod "')")
+            ; HkPrefix returns the canonical literal-leading "$^"/"$!"/"$+"
+            ; token (gate checks 13/15 anchor to that exact shape: $-forced,
+            ; no ~, no *, exactly one neutral L/R modifier). The numpad key
+            ; NAME stays dynamic from the untrusted Cfg.bindings.
+            pfx  := HkPrefix(mod)           ; "$^" | "$!" | "$+"  (validated)
+            onHk := pfx on                  ; NumLock-ON registered key string
+            ; WR-04: a duplicate makes the EARLIER binding silently
+            ; unreachable. Refuse the collision (do not overwrite) and report
+            ; which prior binding already owns the key.
+            if seen.Has(onHk)
+                throw ValueError("binding '" nm "': duplicate trigger "
+                    . onHk " (already bound by '" seen[onHk] "')")
+            seen[onHk] := nm
+            Hotkey onHk,        TriggerHandler    ; NumLock-ON; $ forces hook
+            Hotkey onHk " up",  TriggerUpHandler  ; paired key-UP (Pitfall 2)
+            if NumpadOffAlias.Has(on) {
+                offHk := pfx NumpadOffAlias[on]   ; NumLock-OFF alias key string
+                ; The OFF alias of one binding can collide with another
+                ; binding's ON name (or OFF alias) -- same silent-overwrite
+                ; hazard; check it against the SAME seen set.
+                if seen.Has(offHk)
+                    throw ValueError("binding '" nm "': NumLock-OFF alias "
+                        . offHk " collides with '" seen[offHk] "'")
+                seen[offHk] := nm
+                Hotkey offHk,        TriggerHandler   ; NumLock-OFF
+                Hotkey offHk " up",  TriggerUpHandler  ; its key-UP
+                TriggerIndex[offHk] := b
             }
             TriggerIndex[onHk] := b         ; A_ThisHotkey -> source binding (O(1))
         } catch as e {
