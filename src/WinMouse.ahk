@@ -453,6 +453,15 @@ RegisterTriggers() {
 TriggerHandler(ThisHotkey) {
     global State
     Critical -1                             ; uninterruptible, no msg checks
+    ; LIVENESS, not dispatch: the heartbeat measures "the hook RAN", so it
+    ; MUST be bumped on EVERY hook invocation BEFORE any early-return -- not
+    ; only on a freshly-dispatched down-edge. Otherwise the watchdog infers a
+    ; FALSE "hooks lost" during normal armed-but-not-triggering use (>120s
+    ; with no bound trigger pressed) and during a long-running sequence (the
+    ; single-flight return below would block the bump for the whole run).
+    ; This is the SC-5 invariant "HooksLost NEVER falsely set during normal
+    ; operation". Single A_TickCount member write -- no I/O, gate-17 safe.
+    State.Heartbeat := A_TickCount          ; cheap liveness bump (no I/O)
     k := PressKey(ThisHotkey)
     if (State.Pressed.Has(k) && State.Pressed[k])
         return                              ; OS AUTO-REPEAT down: suppress
@@ -461,7 +470,6 @@ TriggerHandler(ThisHotkey) {
     if (State.Running)                      ; SINGLE-FLIGHT: drop, do not queue
         return
     State.Job := ThisHotkey                 ; one-slot handoff (which binding)
-    State.Heartbeat := A_TickCount          ; cheap liveness bump (no I/O)
 }
 
 ; HOOK-FIRED THREAD (key-UP). Pitfall-2 up-edge guard. The ONLY work: clear
@@ -472,6 +480,7 @@ TriggerHandler(ThisHotkey) {
 TriggerUpHandler(ThisHotkey) {
     global State
     Critical -1
+    State.Heartbeat := A_TickCount                 ; liveness: the hook RAN
     State.Pressed[PressKey(ThisHotkey)] := false   ; key released; re-arm
 }
 
@@ -500,6 +509,7 @@ RegisterPanic() {
 PanicHandler(ThisHotkey) {
     global State
     Critical -1
+    State.Heartbeat := A_TickCount          ; liveness: the hook RAN
     State.Abort := true                     ; synchronous abort signal ONLY
 }
 
@@ -580,6 +590,14 @@ Watchdog() {
     ; not advanced for a long, unexplained span, infer probable loss. This
     ; is heuristic by design (loss is unqueryable). Debounced so the MsgBox
     ; fires at most once until the heartbeat recovers.
+    ;
+    ; HEARTBEAT SEMANTICS (CR-01): State.Heartbeat is bumped on EVERY hook
+    ; invocation (Trigger/TriggerUp/Panic), BEFORE any early-return -- it
+    ; measures "the hook RAN", NOT "a trigger was dispatched". silentMs is
+    ; therefore "time since the hook last fired for a registered hotkey".
+    ; Do NOT re-couple the bump to the dispatch path (single-flight /
+    ; auto-repeat returns): doing so re-introduces the false "hooks lost"
+    ; alarm during normal armed use and during a long sequence (SC-5).
     silentMs := A_TickCount - State.Heartbeat
     sysActive := (A_TimeIdle < 60000)       ; user was active in last 60s
     if (State.Heartbeat != 0 && sysActive && silentMs > 120000) {
