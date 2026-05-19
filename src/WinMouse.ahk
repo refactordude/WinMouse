@@ -423,7 +423,18 @@ RegisterTriggers() {
             ; WR-01: build the name without a second UNGUARDED index -- a
             ; malformed binding is a likely correlate of an absent "name", so
             ; a raw b["name"] in the throw message would itself throw.
-            nm := (b is Map && b.Has("name")) ? b["name"] : "<unnamed>"
+            ; WR-01R: cJson maps a JSON array/object/number "name" to an AHK
+            ; Array/Map/Number. Concatenating an Array/Map/Object with a
+            ; string throws TypeError ("No object to string conversion") --
+            ; i.e. the per-binding diagnostic itself would throw while being
+            ; BUILT for the exact malformed-input class WR-01 targets. Coerce
+            ; "name" to a safe display string FIRST so the message is always
+            ; constructible for ANY JSON value shape. Untrusted input is NOT
+            ; mutated (WR-02 corrupt-preserve stance); only the local display
+            ; copy is normalized.
+            rawNm := (b is Map && b.Has("name")) ? b["name"] : "<unnamed>"
+            nm := (rawNm is String || rawNm is Number)
+                ? String(rawNm) : "(invalid name type)"
             if !(b is Map)
                 throw ValueError("binding '" nm "': not an object"
                     . " (each binding must be a JSON object with 'mod'/'key')")
