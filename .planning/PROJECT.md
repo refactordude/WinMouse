@@ -36,6 +36,7 @@ another application is focused — with nothing to install and no admin rights.
 - [ ] Step type: wait / delay for a configurable number of milliseconds
 - [ ] Step type: image-click — locate a user-supplied PNG on screen and click it
 - [ ] Image-click fails the sequence immediately if the target image is not on screen (no false clicks)
+- [ ] An image-click step can optionally wait (poll up to a configured timeout) for its target image to appear, then click; if it never appears it still fails immediately (no false click), and the panic key stays responsive during the wait
 - [ ] A triggered binding runs its sequence exactly once per press
 - [ ] A global panic key instantly aborts any running sequence
 - [ ] System-tray app with a popup window to view, add, edit, and delete bindings
@@ -97,6 +98,7 @@ another application is focused — with nothing to install and no admin rights.
 | Image-click uses user-supplied PNG; fail immediately on no-match | Reliability over convenience; no built-in snipper in v1 | — Pending |
 | Single self-contained `.exe` + sidecar config, runtime bundled, no admin | Locked-down LTSB portability requirement | — Pending |
 | Run once per trigger press; safety via global panic key only | Keeps v1 scope tight while staying safe | — Pending |
+| Image-click supports an optional bounded wait-for-appearance (poll up to a per-step timeout, then click on first confident match, else fail-fast) | Common QA need (target renders after a variable delay); a bounded poll on the existing FindText search — NOT general conditional/branching logic; preserves the no-false-click reliability rule; zero/unset = current single-shot behavior | — Pending (added 2026-05-19, IMG-05, Phase 5; user scope decision during /gsd-autonomous) |
 | Stack Go/No-Go (AHK v2 vs pure-Go fallback) | Phase 0 hard gate — prove an unsigned portable exe launches as a standard user AND coordinates round-trip ≤1px on the real Win10 1607 LTSB build-14393 target before any feature work | — Pending Phase 0 on-target operator test (records GO/NO-GO + escape path taken, dated, in docs/PHASE0-FINDINGS.md) |
 
 ## Evolution
@@ -117,4 +119,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-18 after Phase 0 execution (spike source/build/protocol committed; SC-1/SC-2 pending on-target operator verification — PKG-01 not yet validated)*
+*Last updated: 2026-05-19 — added IMG-05 (optional bounded wait-for-appearance on image-click, Phase 5) per user scope decision during /gsd-autonomous. Prior: 2026-05-18 after Phase 0 execution (spike source/build/protocol committed; SC-1/SC-2 pending on-target operator verification — PKG-01 not yet validated)*

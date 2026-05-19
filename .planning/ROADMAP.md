@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Hook Engine** - Fast-hook trigger detection, NumLock-safe matching, run-once, global panic key
 - [ ] **Phase 3: Input Injection** - SendInput scancode keyboard / virtual-desktop mouse, feedback-loop guard proven
 - [ ] **Phase 4: Sequence Engine** - Step execution (click/type/delay) with cooperative mid-sequence abort
-- [ ] **Phase 5: Image-Click & Capture** - Template matching with strict threshold, abort-on-miss, coordinate capture, failure reporting
+- [ ] **Phase 5: Image-Click & Capture** - Template matching with strict threshold, abort-on-miss, optional bounded wait-for-appearance, coordinate capture, failure reporting
 - [ ] **Phase 6: UI** - Tray, bindings CRUD window, step builder, dry-run, running indicator
 
 ## Phase Details
@@ -100,13 +100,14 @@ Plans:
 ### Phase 5: Image-Click & Capture
 **Goal**: Deliver the product's headline QA-reliability differentiator as an isolated high-risk phase behind the stable engine — locate a user-supplied PNG and click it, or abort the sequence rather than ever click the wrong place — plus the on-screen coordinate-capture affordance that shares the same coordinate space.
 **Depends on**: Phase 4
-**Requirements**: ACT-02, IMG-01, IMG-02, IMG-03, IMG-04, STEP-04
+**Requirements**: ACT-02, IMG-01, IMG-02, IMG-03, IMG-04, IMG-05, STEP-04
 **Success Criteria** (what must be TRUE):
-  1. An image-click step captures the screen once, template-matches a user-supplied PNG once, and clicks the matched region's anchor — no retry loop
-  2. When the target image is absent, the step fails immediately and aborts the sequence; it never clicks a best-guess location
+  1. An image-click step template-matches a user-supplied PNG and clicks the matched region's anchor. By default (no wait-for-appearance timeout set) it captures and searches exactly once — no implicit retry. If a per-step wait-for-appearance timeout is configured, it polls at a fixed interval and clicks on the first confident match
+  2. When the target image is absent — or never reaches a confident match before a configured wait-for-appearance timeout elapses — the step fails immediately and aborts the sequence; it never clicks a best-guess location
   3. When two regions match similarly (runner-up score within the ambiguity margin), the step treats it as not-confidently-found and aborts rather than clicking
   4. The per-step match tolerance / similarity threshold is user-settable, an image-click step's search can optionally be restricted to an X,Y,W,H region, and on any step failure the tool reports which step failed and why (including match score + runner-up score for image steps)
   5. The on-screen coordinate-capture hotkey records the virtual-desktop X,Y (same coordinate space as injection, verified by capture→inject round-trip at the target display scaling) into the step being edited
+  6. A per-step wait-for-appearance timeout is user-settable; a zero/unset value preserves the single-shot fail-fast behavior (backward compatible), and while waiting the global panic key remains responsive and aborts the wait promptly (consistent with the delay step / SAFE-01)
 **Plans**: TBD
 
 Plans:

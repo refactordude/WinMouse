@@ -55,6 +55,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **IMG-02**: If the target image is not found, the step fails immediately and aborts the sequence (never clicks a best-guess location)
 - [ ] **IMG-03**: User can set a per-step image match tolerance / similarity threshold
 - [ ] **IMG-04**: User can optionally restrict an image-click step's search to a region (X, Y, W, H)
+- [ ] **IMG-05**: An image-click step supports an optional per-step "wait for appearance" timeout — it polls for the target template up to a user-configured maximum duration, clicking on the first confident match; if the timeout elapses without a confident match it fails the step immediately and aborts the sequence (never clicks a best-guess location). A zero/unset timeout preserves the single-shot fail-fast behavior (backward compatible), and the global panic key remains responsive during the wait (SAFE-01)
 
 ### Feedback
 
@@ -120,11 +121,12 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 | IMG-02 | Phase 5 | Pending |
 | IMG-03 | Phase 5 | Pending |
 | IMG-04 | Phase 5 | Pending |
+| IMG-05 | Phase 5 | Pending |
 | UI-01 | Phase 6 | Pending |
 
 **Coverage:**
-- v1 requirements: 29 total
-- Mapped to phases: 29 ✓
+- v1 requirements: 30 total
+- Mapped to phases: 30 ✓
 - Unmapped: 0
 
 **Per-phase distribution:**
@@ -133,9 +135,9 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 - Phase 2 (Hook Engine): TRIG-01, TRIG-02, TRIG-03, TRIG-04, SAFE-01 — 5
 - Phase 3 (Input Injection): ACT-04 — 1
 - Phase 4 (Sequence Engine): ACT-01, ACT-03, ACT-05 — 3
-- Phase 5 (Image-Click & Capture): ACT-02, IMG-01, IMG-02, IMG-03, IMG-04, STEP-04 — 6
+- Phase 5 (Image-Click & Capture): ACT-02, IMG-01, IMG-02, IMG-03, IMG-04, IMG-05, STEP-04 — 7
 - Phase 6 (UI): BIND-01..07, STEP-01, STEP-02, STEP-03, UI-01 — 11
 
 ---
 *Requirements defined: 2026-05-18*
-*Last updated: 2026-05-18 after roadmap creation (traceability mapped, 29/29 covered)*
+*Last updated: 2026-05-19 — added IMG-05 (optional bounded wait-for-appearance on image-click) per user scope decision during /gsd-autonomous; mapped to Phase 5 (30/30 covered)*
