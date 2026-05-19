@@ -365,7 +365,15 @@ if [ -f "$MAIN" ]; then
                 if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
                 c = sanitize($0)
                 n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
-                depth += n - m; print
+                depth += n - m; print c   # emit SANITIZED body (WR-03R):
+                                          # the downstream forbidden-token
+                                          # grep MUST scan comment/string-
+                                          # stripped text -- a token only in
+                                          # a handler comment/string is NOT a
+                                          # false-FAIL; a REAL Sleep/Send/...
+                                          # statement still survives sanitize
+                                          # and STILL hard-fails (closed
+                                          # false-PASS direction preserved).
                 if (started && depth <= 0) exit
                 if (n > 0) started = 1
             }
