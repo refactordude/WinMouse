@@ -81,10 +81,12 @@ Plans:
   2. The universal anti-clobber rule holds for ALL triggers: at least one modifier is required (numpad keys: ≥1 modifier — relaxed from Phase 2's exactly-one; general keys: ≥2 of Ctrl/Alt/Shift); a zero-modifier binding is rejected at registration with a clear diagnostic and never registered as a hotkey; the Windows key is not an accepted modifier
   3. Existing modifier+numpad triggers (incl. NumLock-both-families, exactly-once up-edge guard, single-flight, `$Pause`/`$CtrlBreak` panic) continue to work unchanged — no Phase 2 regression (both static gates stay green; the byte-frozen Phase-1 region and additive discipline are preserved)
   4. The static contract gate is extended (anchored to executable AHK lines) to assert the generalized matcher + the ≥1/≥2 modifier policy + zero-modifier rejection, and the operator protocol gains a general-key (Ctrl+Alt+F class) behavioral scenario; behavioral truth remains `human_needed` (Phase 0/1/2 precedent — static green is NOT the phase gate)
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 02.1-01: TBD
+- [ ] 02.1-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with checks 21-25 (EXPECTED-RED, p21red deferral) + Phase-1 md5-freeze anchor + extend PHASE2-TEST-PROTOCOL.md with SC-6 general-key scenario
+- [ ] 02.1-02-PLAN.md — Source generalization: combination-aware HkPrefix + ClassifyAndValidate + numpad/general two-arm registration in RegisterTriggers (Phase-2 region only, additive)
+- [ ] 02.1-03-PLAN.md — Finalize gate: flip checks 21-25 to MUST-PASS + negative tests (Phase-2.1 hard-fail + Phase-2 regression guards still hold)
 
 ### Phase 3: Input Injection
 **Goal**: Build the single input-synthesis chokepoint as a leaf component before any step type depends on it — `SendInput` with scancode keyboard (including the `0xE0` extended-key prefix) and absolute virtual-desktop mouse, with the self-injection sentinel that closes the hook feedback loop verified end-to-end against Phase 2.
