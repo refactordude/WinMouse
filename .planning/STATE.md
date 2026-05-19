@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Phase 02 (Hook Engine) complete — 3/3 plans, code-review clean (1 critical + 6 warnings fixed over 3 iters), verification human_needed (02-HUMAN-UAT.md). User inserted Phase 2.1 (General-Key Triggers, TRIG-05). Next: Phase 2.1, then Phase 3."
-last_updated: "2026-05-19T07:30:33.183Z"
-last_activity: 2026-05-19 -- Phase 2.1 planning complete
+stopped_at: "Phase 2.1 (General-Key Triggers) complete — 3/3 plans, code-review clean (3 info fixed, re-review clean), verification human_needed (02.1-HUMAN-UAT.md, SC-6 a–f). Next: Phase 3 (Input Injection)."
+last_updated: "2026-05-19T10:30:00.000Z"
+last_activity: 2026-05-19 -- Phase 2.1 complete; next Phase 3
 progress:
   total_phases: 8
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 11
-  completed_plans: 8
-  percent: 73
+  completed_plans: 11
+  percent: 100
 ---
 
 # Project State
@@ -21,22 +21,22 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-18)
 
 **Core value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
-**Current focus:** Phase 2.1 — General-Key Triggers (INSERTED, next)
+**Current focus:** Phase 3 — Input Injection (next)
 
 ## Current Position
 
-Phase: 2.1
+Phase: 3
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-05-19 -- Phase 2.1 planning complete
+Status: Phase 2.1 (General-Key Triggers) complete — verification human_needed (02.1-HUMAN-UAT.md, tracked). Next: Phase 3 (Input Injection).
+Last activity: 2026-05-19 -- Phase 2.1 complete
 
-Progress: [████░░░░░░] 38% (3 of 8 phases delivered: 00, 01, 02 — all with operator UAT pending; Phase 2.1 inserted)
+Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 8
+- Total plans completed: 11
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -47,6 +47,7 @@ Progress: [████░░░░░░] 38% (3 of 8 phases delivered: 00, 01,
 | 00 | 2 | - | - |
 | 01 | 3 | - | - |
 | 02 | 3 | - | - |
+| 2.1 | 3 | - | - |
 
 **Recent Trend:**
 
@@ -62,6 +63,9 @@ Progress: [████░░░░░░] 38% (3 of 8 phases delivered: 00, 01,
 | Phase 02-hook-engine P01 | — | 2 tasks | 2 files (check-foundation.sh ch12-20, PHASE2-TEST-PROTOCOL.md) |
 | Phase 02-hook-engine P02 | — | 2 tasks | 1 file (src/WinMouse.ahk: hook+triggers+panic) |
 | Phase 02-hook-engine P03 | — | 2 tasks | 2 files (src/WinMouse.ahk: worker+watchdog, check-foundation.sh finalize) |
+| Phase 02.1-general-key-triggers P01 | — | 2 tasks | 2 files (check-foundation.sh ch21-25, PHASE2-TEST-PROTOCOL.md SC-6) |
+| Phase 02.1-general-key-triggers P02 | — | 2 tasks | 1 file (src/WinMouse.ahk: HkPrefix+ClassifyAndValidate) |
+| Phase 02.1-general-key-triggers P03 | — | 2 tasks | 1 file (check-foundation.sh finalize 21-25) |
 
 ## Accumulated Context
 
@@ -84,6 +88,7 @@ Recent decisions affecting current work:
 - [Roadmap]: IMG-05 added 2026-05-19 (user scope decision) — image-click gains an optional bounded wait-for-appearance (poll up to N ms, click on first confident match, else fail-fast); mapped to Phase 5
 - [Phase 02-hook-engine]: AHK-native keyboard hook ($-forced Hotkey + InstallKeybdHook); sub-ms hook/up/panic handlers (Critical -1 + atomic flag only); both NumLock name families; State.Pressed up-edge guard for run-once; single-flight gate; $Pause+$CtrlBreak synchronous abort (Ctrl+NumLock edge accepted); unconditional periodic InstallKeybdHook(true,true) watchdog re-arm; WorkerTick is a Phase-2 stub (real steps Phase 4, modifier-release Phase 3)
 - [Roadmap]: TRIG-05 added 2026-05-19 (user scope decision) — triggers may also be modifier+regular-key (Ctrl+Alt+F class), not only numpad. Universal anti-clobber: every trigger needs ≥1 modifier (numpad ≥1, general ≥2 of Ctrl/Alt/Shift), no Win key, matched swallowed. Delivered by INSERTED Phase 2.1 (General-Key Triggers), executed before Phase 3
+- [Phase 02.1-general-key-triggers]: Registration-time-only generalization of Phase 2 — combination-aware HkPrefix + ClassifyAndValidate (de-duplicated modifier count; classifier anchored A–Z/F1–F24/top-row 0–9 case-insensitive Fn, no NumpadN collision); zero-mod/Win/single-mod-general rejected via the existing per-binding catch→bad.=→aggregated MsgBox, never Hotkey()-registered; numpad arm keeps NumpadOffAlias dual-family + relaxed ≥1; forward-compatible config superset (legacy {mod,key} numpad bindings still valid); hook handlers/WorkerTick/Watchdog untouched; static gate now 25 checks; Phase-1 md5 9268f2bf... gate-anchored
 
 ### Pending Todos
 
@@ -103,5 +108,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-19 (/gsd-autonomous --from 1)
-Stopped at: Phase 02 (Hook Engine) complete — 3/3 plans, code-review clean (1 critical + 6 warnings fixed over 3 iters), verification human_needed (02-HUMAN-UAT.md). User inserted Phase 2.1 (General-Key Triggers, TRIG-05). Next: Phase 2.1, then Phase 3.
+Stopped at: Phase 2.1 (General-Key Triggers) complete — 3/3 plans, code-review clean (3 info fixed, re-review clean), verification human_needed (02.1-HUMAN-UAT.md, SC-6 a–f). Next: Phase 3 (Input Injection). Operator UAT pending for Phases 0/1/2/2.1 (all tracked, non-blocking).
 Resume file: None
