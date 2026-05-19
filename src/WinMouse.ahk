@@ -476,6 +476,17 @@ ClassifyAndValidate(b, nm) {
     ; --- (b)+(c)+(d) allow-list map + Win reject + DE-DUP into a set
     set := Map()                       ; canonical symbol -> true (dedupe)
     for md in toks {
+        ; IN-02: an empty/whitespace-only modifier token (e.g.
+        ; {"mod":""} or {"mods":[""]}) is a zero-modifier request, not
+        ; an "unknown modifier ''". Emit the dedicated zero-modifier
+        ; rejection (same wording family as the n<1 check below) so the
+        ; operator-facing diagnostic matches the SC-6c protocol row.
+        ; Still a ValueError -> the SAME existing per-binding catch ->
+        ; `bad .=` -> aggregated MsgBox path (no new surface).
+        if (Trim(md) == "")
+            throw ValueError("binding '" nm "': every trigger needs at"
+                . " least one modifier (Ctrl/Alt/Shift) -- a zero-modifier"
+                . " binding is rejected (anti-clobber)")
         switch StrLower(md) {
             case "^","ctrl","control":       set["^"] := true
             case "!","alt":                  set["!"] := true
