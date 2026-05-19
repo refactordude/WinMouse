@@ -93,15 +93,25 @@ else
     fail "6. 5-point/<=1px round-trip assertion not found"
 fi
 
-# --- 7. build.bat: env var + AutoHotkey64 base + in/out targets -------------
-if [ -f "$BUILD" ] \
+# --- 7. Phase 0 build toolchain conventions preserved ----------------------
+# build.bat is, per CONTEXT.md/01-RESEARCH.md Open Question #2, the SINGLE
+# reproducible build that Phase 1 EVOLVES to emit the Foundation WinMouse.exe
+# (one command, no separate release script). The Phase 0 in/out substrings
+# (feasibility.ahk / WinMouse-spike.exe) are intentionally evolved away there.
+# Phase 0's behavioral truth is the spike SOURCE + the operator protocol
+# (gated by checks 1-6, 8-10) -- NOT the build-script's in/out target, which
+# 01-RESEARCH.md states is independent of build.bat's shape. So check #7
+# anchors to what is still durable and true: the Phase 0 spike source is
+# intact AND build.bat keeps the Phase 0 toolchain conventions (AHK_HOME env
+# var + pinned AutoHotkey64 v2 base) so the spike remains rebuildable from
+# git history if the operator re-needs it.
+if [ -f "$SPIKE" ] \
+   && [ -f "$BUILD" ] \
    && grep -qF 'AHK_HOME' "$BUILD" \
-   && grep -qF 'AutoHotkey64' "$BUILD" \
-   && grep -qF 'feasibility.ahk' "$BUILD" \
-   && grep -qF 'WinMouse-spike.exe' "$BUILD"; then
-    pass "7. build.bat uses AHK_HOME + AutoHotkey64 base, /in feasibility.ahk /out WinMouse-spike.exe"
+   && grep -qF 'AutoHotkey64' "$BUILD"; then
+    pass "7. Phase 0 spike source intact; build.bat keeps AHK_HOME + AutoHotkey64 v2 base conventions (single build evolved to WinMouse.exe per CONTEXT.md)"
 else
-    fail "7. build.bat missing env-var / AutoHotkey64 base / in/out targets"
+    fail "7. spike source missing OR build.bat dropped AHK_HOME / AutoHotkey64 base conventions"
 fi
 
 # --- 8. Plan-02 docs exist (intentionally RED until Plan 02 runs) ----------
