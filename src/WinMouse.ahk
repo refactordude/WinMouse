@@ -249,10 +249,22 @@ SaveConfig(path) {
     global Cfg
     dir := A_ScriptDir
     tmp := dir "\winmouse.config." A_NowUTC "." DllCall("GetCurrentProcessId","UInt") ".tmp"
+    data := JSON.Dump(Cfg, true)                  ; pretty := true (BOOLEAN; no indent arg)
     try {
         f := FileOpen(tmp, "w", "UTF-8")          ; OSError here = read-only/denied
-        f.Write(JSON.Dump(Cfg, true))             ; pretty := true (BOOLEAN; no indent arg)
+        written := f.Write(data)                  ; with "UTF-8" this returns the CHAR count
         f.Close()
+        ; A disk-full / quota / write-protected-USB stall can make File.Write
+        ; write FEWER chars WITHOUT throwing -- f.Close() then succeeds and the
+        ; atomic MoveFileExW below would replace a known-good config with a
+        ; SILENTLY TRUNCATED / invalid-JSON file. That is the exact SC-5 /
+        ; "a wrong click is worse than no click" failure this phase exists to
+        ; prevent. Compare the written char count to the serialized payload
+        ; length and FAIL LOUDLY (same MsgBox + temp cleanup + return false via
+        ; the catch) before any rename -- never commit a short write.
+        if (written != StrLen(data))
+            throw OSError("short write: " written "/" StrLen(data)
+                . " chars (disk full / quota / write-protected media?)")
     } catch as e {
         MsgBox("WinMouse: could not save settings.`n`nLocation:`n" path
              . "`n`nReason: " e.Message
