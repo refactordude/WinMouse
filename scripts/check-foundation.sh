@@ -23,6 +23,18 @@
 #  PASS; there are no EXPECTED-RED checks remaining for Phase 1. The atomic-
 #  save checks 8-9 were the last deferral and are now MANDATORY (the
 #  src/WinMouse.ahk SaveConfig atomic body landed in Plan 01-03).
+#
+#  As of Plan 02-03 (the LAST Phase-2 wave) the Phase-2 deferral is OVER:
+#  ALL checks 1-20 are now MUST-PASS -- there are NO EXPECTED-RED checks
+#  remaining for ANY phase. The former p2red() EXPECTED-RED mechanism is
+#  removed; checks 12-20 (incl. check 20's TRIG-04 up-edge guard) are
+#  ordinary mandatory checks and a missing/violating token forces exit 1.
+#  This is a STATIC contract proof ONLY: a green gate does NOT prove the
+#  hook fires / swallows / is NumLock-independent / a held key fires
+#  exactly once until key-up / panic latency / the watchdog re-arms a
+#  genuinely-dropped hook on real hardware -- those five Phase-2 SCs stay
+#  `human_needed` via docs/PHASE2-TEST-PROTOCOL.md (an assumed/simulated
+#  on-target pass is rejected -- Phase 0/1 precedent).
 # ============================================================================
 set -euo pipefail
 
@@ -33,14 +45,14 @@ PROTO="docs/PHASE1-TEST-PROTOCOL.md"
 
 fails=0
 expected_red=0
-p2_red=0
 pass() { printf '  PASS  %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1"; fails=$((fails + 1)); }
 # A check that legitimately cannot pass until a later wave writes its target.
 red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
-# Phase-2 check legitimately RED until the source-writing wave lands.
-# Counted SEPARATELY so it does not regress the Phase-1 green exit.
-p2red() { printf '  RED   %s\n' "$1"; p2_red=$((p2_red + 1)); }
+# NOTE: as of Plan 02-03 (the LAST Phase-2 wave) the Phase-2 deferral is
+# OVER -- the former p2red()/p2_red EXPECTED-RED mechanism is removed and
+# checks 12-20 are ordinary MANDATORY checks counted in `fails` (mirrors
+# Plan 01-03 finalizing the Phase-1 atomic-save deferral 8-9 to MUST-PASS).
 
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
@@ -220,13 +232,15 @@ fi
 # ===========================================================================
 #  PHASE 2 (Hook Engine) static checks 12-20  -- 02-VALIDATION.md / 02-RESEARCH.md
 # ----------------------------------------------------------------------------
-#  EXPECTED-RED until the wave that writes their target source lands (Plan
-#  02-02 source -> 12-17 + 20 green; Plan 02-03 finalizes -> 18-19 green and
-#  the whole 12-20 set becomes MUST-PASS, mirroring the Phase 0/1 checks 8-9
-#  wave-deferral discipline). Counted in p2_red (NOT expected_red) so a
-#  pre-source run still exits 0 on the Phase-1 contract. Anchored to
-#  EXECUTABLE AHK lines, never prose (Phase 0 anchoring lesson). The
-#  finalize wave (Plan 02-03) flips these from p2red() to fail().
+#  MUST-PASS as of Plan 02-03 (Phase-2 source delivered): the wave-deferral
+#  is FINALIZED -- Plan 02-02 landed checks 12-17 + 20, Plan 02-03 landed
+#  18-19 and flipped the whole 12-20 set from p2red() to fail(), mirroring
+#  the Phase 0/1 checks 8-9 wave-deferral finalize discipline. Counted in
+#  `fails` -- any missing/violating token forces exit 1. Anchored to
+#  EXECUTABLE AHK lines, never prose (Phase 0 anchoring lesson). Static
+#  green is NOT the Phase-2 gate -- the five Phase-2 SCs (focus-steal/
+#  anti-clobber, NumLock independence, TRIG-04 run-once, panic latency,
+#  watchdog soak) stay `human_needed` via docs/PHASE2-TEST-PROTOCOL.md.
 #
 #  Check 17 extracts the bodies of ALL hook-fired handlers --
 #  TriggerHandler, TriggerUpHandler, PanicHandler -- and forbids any
@@ -239,16 +253,16 @@ fi
 #  next auto-repeat would fire a 2nd run; operator SC-3 exposes this).
 # ===========================================================================
 echo "------------------------------------------------------------"
-echo " PHASE 2 (Hook Engine) checks 12-20 -- EXPECTED-RED until the"
-echo " source-writing waves land (Plan 02-02 -> 12-17 + 20, Plan 02-03"
-echo " -> 18-19 + whole set MUST-PASS). Static green is NOT the Phase-2"
-echo " gate -- SC behavior is human_needed via docs/PHASE2-TEST-PROTOCOL.md."
+echo " PHASE 2 (Hook Engine) checks 12-20 -- MUST-PASS as of Plan"
+echo " 02-03 (Phase-2 source delivered); static green is NOT the"
+echo " Phase-2 gate -- SC behavior is human_needed via"
+echo " docs/PHASE2-TEST-PROTOCOL.md."
 
 # --- 12. Keyboard hook unconditionally installed ---------------------------
 if [ -f "$MAIN" ] && grep -qE '^[[:space:]]*InstallKeybdHook' "$MAIN"; then
     pass "12. InstallKeybdHook present (hook unconditionally installed)"
 else
-    p2red "12. InstallKeybdHook not yet present (EXPECTED-RED until Plan 02-02)"
+    fail "12. InstallKeybdHook missing (MUST-PASS as of Plan 02-03 — Phase-2 source delivered)"
 fi
 
 # --- 13. Trigger hotkeys are \$-forced hook hotkeys; NO ~ on triggers ------
@@ -259,7 +273,7 @@ if [ -f "$MAIN" ] \
    && ! grep -qE 'Hotkey[[:space:]]+"~' "$MAIN"; then
     pass "13. \$-forced hook hotkey registration present; no ~ on triggers (NOTE 1)"
 else
-    p2red "13. no \$-forced Hotkey OR ~ used on a trigger (EXPECTED-RED until Plan 02-02; NOTE 1)"
+    fail "13. no \$-forced Hotkey OR ~ used on a trigger (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; NOTE 1)"
 fi
 
 # --- 14. BOTH NumLock name families referenced -----------------------------
@@ -268,7 +282,7 @@ if [ -f "$MAIN" ] \
    && grep -qE 'Numpad(Ins|End|Down|PgDn|Left|Clear|Right|Home|Up|PgUp|Del)' "$MAIN"; then
     pass "14. both NumLock name families referenced (ON Numpad0-9 + OFF NumpadIns/End/...)"
 else
-    p2red "14. NumLock ON and/or OFF name family missing (EXPECTED-RED until Plan 02-02; TRIG-03)"
+    fail "14. NumLock ON and/or OFF name family missing (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; TRIG-03)"
 fi
 
 # --- 15. Exactly-one-modifier; NO * wildcard on trigger hotkeys ------------
@@ -279,7 +293,7 @@ if [ -f "$MAIN" ] \
    && grep -qE 'Hotkey[[:space:]]*[("][[:space:]]*"?\$[\^!+]' "$MAIN"; then
     pass "15. no * wildcard on triggers; single-modifier \$mod construct present (NOTE 1)"
 else
-    p2red "15. * wildcard on a trigger OR no single-modifier construct (EXPECTED-RED until Plan 02-02; NOTE 1)"
+    fail "15. * wildcard on a trigger OR no single-modifier construct (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; NOTE 1)"
 fi
 
 # --- 16. Panic = \$Pause AND \$CtrlBreak with synchronous .Abort := true ---
@@ -290,7 +304,7 @@ if [ -f "$MAIN" ] \
    && grep -qE '\.Abort[[:space:]]*:=[[:space:]]*true' "$MAIN"; then
     pass "16. panic \$Pause + \$CtrlBreak registered; synchronous .Abort := true (NOTE 2)"
 else
-    p2red "16. \$Pause/\$CtrlBreak/.Abort:=true missing (EXPECTED-RED until Plan 02-02; SAFE-01, NOTE 2)"
+    fail "16. \$Pause/\$CtrlBreak/.Abort:=true missing (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; SAFE-01, NOTE 2)"
 fi
 
 # --- 17. NO blocking work inside ANY hook-fired handler body (Pitfall 1) ---
@@ -323,12 +337,12 @@ if [ -f "$MAIN" ]; then
     if [ "$found_a_handler" = 1 ] && [ "$handler_clean" = 1 ]; then
         pass "17. no Sleep/Send/MsgBox/FileRead/FileOpen/FileAppend/JSON./KeyWait in Trigger/TriggerUp/Panic handler bodies (Pitfall 1)"
     elif [ "$found_a_handler" = 0 ]; then
-        p2red "17. Trigger/TriggerUp/Panic handlers not yet defined (EXPECTED-RED until Plan 02-02; Pitfall 1)"
+        fail "17. Trigger/TriggerUp/Panic handlers not defined (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; Pitfall 1)"
     else
         fail "17. FORBIDDEN blocking token inside a hook-fired handler body (Pitfall 1 -> OS silently drops the hook)"
     fi
 else
-    p2red "17. \$MAIN absent for handler-body scan (EXPECTED-RED until Plan 02-02; Pitfall 1)"
+    fail "17. \$MAIN absent for handler-body scan (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; Pitfall 1)"
 fi
 
 # --- 18. Watchdog timer + heartbeat + Force re-arm + HooksLost -------------
@@ -342,7 +356,7 @@ if [ -f "$MAIN" ] \
    && grep -qF 'Heartbeat' "$MAIN"; then
     pass "18. Watchdog timer + Heartbeat + InstallKeybdHook true,true re-arm + HooksLost (NOTE 3)"
 else
-    p2red "18. Watchdog/Heartbeat/Force-re-arm/HooksLost missing (EXPECTED-RED until Plan 02-03; NOTE 3)"
+    fail "18. Watchdog/Heartbeat/Force-re-arm/HooksLost missing (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; NOTE 3)"
 fi
 
 # --- 19. Single-flight gate; no #MaxThreadsPerHotkey>1; no #HotIf trigger --
@@ -354,7 +368,7 @@ if [ -f "$MAIN" ] \
    && ! grep -qE '^[[:space:]]*#HotIf' "$MAIN"; then
     pass "19. single-flight (Running:=true + guarded return); no #MaxThreadsPerHotkey>1; no #HotIf (NOTE 4)"
 else
-    p2red "19. single-flight gate / #MaxThreadsPerHotkey>1 / #HotIf present (EXPECTED-RED until Plan 02-03; NOTE 4)"
+    fail "19. single-flight gate missing / #MaxThreadsPerHotkey>1 / #HotIf present (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; NOTE 4)"
 fi
 
 # --- 20. TRIG-04 up-edge guard: paired ' up' hotkey + State.Pressed --------
@@ -377,39 +391,41 @@ if [ -f "$MAIN" ] \
    && grep -qE 'State\.Pressed\[[^]]*\][[:space:]]*:=[[:space:]]*false' "$MAIN"; then
     pass "20. TRIG-04 up-edge guard: paired ' up' hotkey -> TriggerUpHandler + State.Pressed set/clear (Pitfall 2)"
 else
-    p2red "20. TRIG-04 up-edge guard missing (paired ' up' hotkey / TriggerUpHandler / State.Pressed set+clear) (EXPECTED-RED until Plan 02-02; Pitfall 2)"
+    fail "20. TRIG-04 up-edge guard missing (paired ' up' hotkey / TriggerUpHandler / State.Pressed set+clear) (MUST-PASS as of Plan 02-03 — Phase-2 source delivered; Pitfall 2)"
 fi
 
 echo "------------------------------------------------------------"
-echo "Reminder: static green != on-target proof. SC-1/SC-3/SC-4/SC-5"
-echo "remain human_needed until the operator results template in"
-echo "docs/PHASE1-TEST-PROTOCOL.md is returned (Phase 0 precedent;"
-echo "static green is explicitly NOT the Phase-1 gate)."
-echo "As of Plan 01-03 all checks 1-11 MUST PASS; there are no"
-echo "EXPECTED-RED checks remaining for Phase 1 (Wave 3 is the last"
-echo "Phase-1 wave -- the atomic-save deferral 8-9 is now MANDATORY)."
-# As of Plan 01-03 nothing is legitimately deferred: any remaining RED is a
-# genuinely-missing artifact (src/WinMouse.ahk / build.bat absent) and is a
-# HARD failure, not a wave deferral.
+echo "Reminder: static green != on-target proof. Phase-1"
+echo "SC-1/SC-3/SC-4/SC-5 remain human_needed until the operator"
+echo "results template in docs/PHASE1-TEST-PROTOCOL.md is returned;"
+echo "the five Phase-2 SCs (focus-steal/anti-clobber, NumLock"
+echo "independence, TRIG-04 held-key-fires-once-until-key-up,"
+echo "panic latency, watchdog re-arms a genuinely-dropped hook on"
+echo "real hardware) remain human_needed via"
+echo "docs/PHASE2-TEST-PROTOCOL.md. An assumed/simulated on-target"
+echo "pass is REJECTED (Phase 0/1 precedent; static green is"
+echo "explicitly NOT the Phase-1 OR the Phase-2 gate)."
+echo "As of Plan 01-03 all checks 1-11 MUST PASS; as of Plan 02-03"
+echo "all checks 12-20 MUST PASS too (incl. check 20's TRIG-04"
+echo "up-edge guard) -- there are NO EXPECTED-RED checks remaining"
+echo "for ANY phase (the Phase-2 wave-deferral is finalized,"
+echo "mirroring the Phase-1 atomic-save 8-9 finalize)."
+# As of Plan 01-03 / 02-03 nothing is legitimately deferred: any remaining
+# RED is a genuinely-missing artifact (src/WinMouse.ahk / build.bat absent)
+# and is a HARD failure; every Phase-2 violation now increments `fails`.
 if [ "$expected_red" -gt 0 ]; then
-    echo "ERROR: $expected_red check(s) RED -- a required Phase-1 artifact is"
+    echo "ERROR: $expected_red check(s) RED -- a required artifact is"
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
-    echo "as of Plan 01-03; treating this as a hard failure."
-fi
-if [ "$p2_red" -gt 0 ]; then
-    echo "PHASE 2: $p2_red check(s) EXPECTED-RED (source not yet written;"
-    echo "Plan 02-02 turns 12-17 + 20 green, Plan 02-03 finalizes 18-19"
-    echo "and flips the whole 12-20 set to MUST-PASS). This is NOT a"
-    echo "failure."
+    echo "as of Plan 01-03/02-03; treating this as a hard failure."
 fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
-    echo "RESULT: ALL static checks 1-11 PASS (Phase-1 static contract met;"
-    echo "behavioral SC-1/SC-3/SC-4/SC-5 stay human_needed -- not the gate)."
+    echo "RESULT: ALL static checks 1-20 PASS (Phase-1 + Phase-2 static"
+    echo "contract met; behavioral SCs stay human_needed -- not the gate)."
     exit 0
 else
     total=$((fails + expected_red))
     echo "RESULT: $total check(s) FAILED (fails=$fails, missing-artifact=$expected_red)."
-    echo "No check is EXPECTED-RED for Phase 1 as of Plan 01-03 -- every"
-    echo "failure above is a genuine contract violation that must be fixed."
+    echo "No check is EXPECTED-RED as of Plan 02-03 -- every failure above"
+    echo "is a genuine contract violation that must be fixed."
     exit 1
 fi
