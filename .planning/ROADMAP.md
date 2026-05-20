@@ -97,10 +97,12 @@ Plans:
   2. Every injected event carries a `dwExtraInfo` sentinel and the Phase 2 hook ignores sentinel-tagged events — verified end-to-end: injecting a key that collides with a trigger does not re-trigger the hook (feedback loop closed)
   3. Any abort path guarantees every modifier the injector pressed is released (no stuck Ctrl/Alt/Shift afterward)
   4. Absolute mouse positioning uses `MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK` with 0–65535 virtual-desktop normalization so it is correct across multiple monitors
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 03-01: TBD
+- [ ] 03-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-3 checks 26-30 (EXPECTED-RED via new p3_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-7 a-e (ACT-04 chord delivery + sentinel-loop closure + no-stuck-modifier + multi-monitor absolute mouse + SC-1..SC-6 non-regression)
+- [ ] 03-02-PLAN.md — Source: surgical Phase-2 edits (per-hotkey "I1" InputLevel option on every RegisterTriggers/RegisterPanic Hotkey + ReleaseHeldModifiers_Stub body replaced in place per RESEARCH NOTE D) + new Phase-3 region below Watchdog (SendMode "Input", CoordMode, State.HeldMods/ModNames, Inject* chokepoint primitives, ReleaseHeldModifiers, commented MOUSEINPUT VIRTUALDESK fallback per RESEARCH NOTE B)
+- [ ] 03-03-PLAN.md — Finalize gate: flip p3red() to fail() + remove p3_red mechanism + 5 off-tree negative-test fixtures (each proves one check is load-bearing); mirrors Plan 02-03 / 02.1-03 finalize discipline
 
 ### Phase 4: Sequence Engine
 **Goal**: Wire the hook (Phase 2) and injector (Phase 3) into a working trigger-to-completion path that runs an ordered typed step list and can be preempted by the panic key mid-sequence — proving the cooperative-abort design before the execution path is locked in.
@@ -158,7 +160,7 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6
 | 0. Feasibility Spike | 2/2 | Plans done — gate human_needed (operator test) | - |
 | 1. Foundation | 3/3 | Plans done — gate human_needed (operator UAT) | - |
 | 2. Hook Engine | 0/3 | Planned — 3 plans, 3 waves | - |
-| 3. Input Injection | 0/TBD | Not started | - |
+| 3. Input Injection | 0/3 | Planned — 3 plans, 3 waves | - |
 | 4. Sequence Engine | 0/TBD | Not started | - |
 | 5. Image-Click & Capture | 0/TBD | Not started | - |
 | 6. UI | 0/TBD | Not started | - |

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Phase 2.1 (General-Key Triggers) complete — 3/3 plans, code-review clean (3 info fixed, re-review clean), verification human_needed (02.1-HUMAN-UAT.md, SC-6 a–f). Next: Phase 3 (Input Injection)."
-last_updated: "2026-05-19T10:30:00.000Z"
-last_activity: 2026-05-19 -- Phase 2.1 complete; next Phase 3
+stopped_at: "Phase 2.1 (General-Key Triggers) complete — 3/3 plans, code-review clean (3 info fixed, re-review clean), verification human_needed (02.1-HUMAN-UAT.md, SC-6 a–f). Next: Phase 3 (Input Injection). Operator UAT pending for Phases 0/1/2/2.1 (all tracked, non-blocking)."
+last_updated: "2026-05-20T03:32:09.182Z"
+last_activity: 2026-05-20 -- Phase 3 planning complete
 progress:
   total_phases: 8
   completed_phases: 4
-  total_plans: 11
+  total_plans: 14
   completed_plans: 11
-  percent: 100
+  percent: 79
 ---
 
 # Project State
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 
 Phase: 3
 Plan: Not started
-Status: Phase 2.1 (General-Key Triggers) complete — verification human_needed (02.1-HUMAN-UAT.md, tracked). Next: Phase 3 (Input Injection).
-Last activity: 2026-05-19 -- Phase 2.1 complete
+Status: Ready to execute
+Last activity: 2026-05-20 -- Phase 3 planning complete
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
 
