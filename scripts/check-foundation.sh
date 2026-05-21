@@ -80,6 +80,17 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # finalized to fail(); a missing/violating Phase-3 token now increments
 # `fails` and forces exit 1.
 
+# Phase-4 (Sequence Engine) check legitimately RED until the source-writing
+# wave lands (Plan 04-02 turns 31-37 green, Plan 04-03 finalizes them by
+# flipping p4red() -> fail() AND REMOVING the p4_red mechanism, exactly like
+# Plan 03-03 removed p3_red / Plan 02.1-03 removed p21_red / Plan 02-03
+# removed p2_red). Counted SEPARATELY in p4_red so it does NOT regress the
+# Phase-1/2/2.1/3 green exit (mirrors the historical p2_red / p21_red /
+# p3_red wave-deferral mechanism; same discipline, new counter for the new
+# phase).
+p4_red=0
+p4red() { printf '  RED   %s\n' "$1"; p4_red=$((p4_red + 1)); }
+
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
 echo " Substitutes for an unavailable AHK v2 linter on the Linux box."
@@ -97,6 +108,16 @@ echo " finalize. There are NO EXPECTED-RED checks remaining for ANY"
 echo " phase. SC-6 (general-key) behavior stays human_needed; SC-7"
 echo " (Phase-3 ACT-04 + SC-2/3/4) behavior stays human_needed via"
 echo " the SC-7 section in docs/PHASE2-TEST-PROTOCOL.md."
+echo " WAVE 0 Phase-4 substrate: Plan 04-01 introduces checks 31-37 as"
+echo " EXPECTED-RED via a NEW p4_red counter (mirrors the historical"
+echo " p2_red / p21_red / p3_red wave-deferral mechanism Plan 02-03 /"
+echo " 02.1-03 / 03-03 finalized). p4_red does NOT enter the exit-0 gate"
+echo " ([ fails -eq 0 ] && [ expected_red -eq 0 ]). Plan 04-02 turns"
+echo " 31-37 green by landing the Phase-4 dispatcher + ValidateStep;"
+echo " Plan 04-03 finalizes them to MUST-PASS and REMOVES the p4_red"
+echo " mechanism (no remaining wave-deferral for ANY phase). SC-8 a-d"
+echo " (ACT-01 + ACT-03 + ACT-05 + D-16 malformed-step rejection)"
+echo " behavior stays human_needed via docs/PHASE2-TEST-PROTOCOL.md."
 echo "============================================================"
 
 # --- 1. cJson vendored single-file (this plan, Wave 0) ----------------------
@@ -852,6 +873,298 @@ else
     fail "30. \$MAIN absent for regression-guard scan (MUST-PASS as of Plan 03-03 — Phase-3 source delivered)"
 fi
 
+# ===========================================================================
+#  PHASE 4 (Sequence Engine) static checks 31-37 -- 04-VALIDATION.md / 04-RESEARCH.md
+# ----------------------------------------------------------------------------
+#  EXPECTED-RED until Plan 04-02 source lands (Plan 04-03 finalizes 31-37
+#  to MUST-PASS, mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 /
+#  Plan 03-03 26-30 finalize). Counted in p4_red (NOT expected_red, NOT
+#  fails) so a pre-source run still exits 0 on the Phase-1/2/2.1/3 contract.
+#  Anchored to EXECUTABLE AHK lines, never prose (Phase 0 anchoring lesson).
+#
+#  Locked invariants this block MUST preserve:
+#    * checks 13/15/17/25 BYTE-IDENTICAL (Phase-2 + Phase-1 byte-freeze)
+#    * checks 26-30 BYTE-IDENTICAL (Phase-3 contract preserved)
+#    * NO new #Include (asserted by check 30)
+#    * build.bat byte-unchanged (asserted by check 30; check 35-37 must NOT
+#      add a build.bat-touching token)
+#    * Phase-2 hook handler bodies (TriggerHandler / TriggerUpHandler /
+#      PanicHandler) token-clean (check 17 + 25 + 30 enforce; Phase-4
+#      dispatcher MUST live in off-hook code only)
+#    * Phase-3 region byte-stable -- Phase 4 CALLS Inject* / does NOT modify
+#
+#  Locked decisions D-05 / D-08 / D-11 / D-12 / D-13 / D-16 anchor every
+#  check to a verbatim executable AHK line shape Plan 04-02 commits to:
+#    31 -> D-08 + D-11 + general DispatchStep switch shape
+#    32 -> D-08 two-call click invariant (InjectMouseMove THEN InjectMouseButton)
+#    33 -> D-11 type-step = InjectText(step["text"]) call
+#    34 -> D-05 chunked-wait signature (A_TickCount + Sleep( + State.Abort)
+#    35 -> D-12 pre-step abort gate (if (State.Abort) break immediately
+#          precedes DispatchStep( call)
+#    36 -> D-16 ValidateStep defined + reachable from RegisterTriggers
+#          BEFORE the first Hotkey() line
+#    37 -> D-13 WorkerTick envelope (lines 727-733 + 745-752) byte-stable;
+#          only the loop body inside try is the legal edit window
+# ===========================================================================
+echo "------------------------------------------------------------"
+echo " PHASE 4 (Sequence Engine) checks 31-37 -- EXPECTED-RED until"
+echo " the source-writing wave lands (Plan 04-02 emits the Phase-4"
+echo " DispatchStep + DispatchClick + DispatchWait + ValidateStep +"
+echo " replaces WorkerTick lines 735-744; Plan 04-03 finalizes 31-37"
+echo " to MUST-PASS). Static green is NOT the Phase-4 gate -- SC"
+echo " behavior is human_needed via SC-8 in docs/PHASE2-TEST-PROTOCOL.md"
+echo " (extended in place; ACT-01 + ACT-03 + ACT-05 + D-16 step-shape"
+echo " load-time rejection)."
+
+# --- 31. DispatchStep function defined AND switches on step["type"] (D-08
+#         + D-11; the discriminated-union worker pattern). Anchored to the
+#         function header + the switch statement on the type discriminator.
+#         Does NOT extract the body (other checks anchor to specific branch
+#         tokens) -- 31 is the existence/shape gate. -----------------------
+if [ -f "$MAIN" ] \
+   && grep -qE '^[[:space:]]*DispatchStep\([^)]*\)[[:space:]]*\{' "$MAIN" \
+   && grep -qE 'switch[[:space:]]+step\["type"\]' "$MAIN"; then
+    pass "31. DispatchStep(step) defined + switches on step[\"type\"] (D-01 discriminated-union worker pattern)"
+else
+    p4red "31. DispatchStep / switch step[\"type\"] missing (EXPECTED-RED until Plan 04-02; D-01 discriminated-union worker pattern)"
+fi
+
+# --- 32. D-08 two-call click invariant in the DISPATCHER context: BOTH
+#         InjectMouseMove( and InjectMouseButton( are called with Phase-4
+#         dispatcher arguments (step["x"] / step["count"]) -- this anchors
+#         the check to Phase-4-emitted source, not the Phase-3 region's
+#         internal self-call (which already passes any unscoped grep).
+#         The single-call AHK `Click x, y, button, count` form is REJECTED
+#         by D-08 (hides the move/button split from the abort cadence). We
+#         do not negative-grep for `Click ` (the existing Phase-3
+#         InjectMouseButton helper line 976 calls `Click btn " " action`,
+#         so a literal `Click ` is legitimately present already). Rule-1
+#         deviation: the original "anywhere in source" anchor would PASS
+#         pre-Plan-04-02 (Phase-3 already defines InjectMouseMove +
+#         InjectMouseButton internally), contradicting this plan's stated
+#         "7 RED" verification gate; tightening to the step[...] argument
+#         shape Plan 04-02 commits to emit makes the check naturally RED
+#         until Phase-4 lands. -------------------------------------------
+if [ -f "$MAIN" ]; then
+    mm_call=0; mb_call=0
+    grep -qE 'InjectMouseMove\(step\[' "$MAIN" && mm_call=1
+    grep -qE 'InjectMouseButton\([^)]*step\[' "$MAIN" && mb_call=1
+    if [ "$mm_call" = 1 ] && [ "$mb_call" = 1 ]; then
+        pass "32. D-08 two-call click invariant: InjectMouseMove(step[...]) AND InjectMouseButton(...,step[...]) both called from dispatcher (move + button split preserves Phase-3 chokepoint abort cadence)"
+    else
+        p4red "32. D-08 two-call click invariant missing in dispatcher (EXPECTED-RED until Plan 04-02; got mm_call=$mm_call mb_call=$mb_call; click MUST be InjectMouseMove(step[\"x\"], step[\"y\"]) THEN InjectMouseButton(...,step[\"count\"]==2 ? \"Double\":\"Click\"), never a single AHK Click x,y,...)"
+    fi
+else
+    p4red "32. \$MAIN absent for D-08 two-call click scan (EXPECTED-RED until Plan 04-02)"
+fi
+
+# --- 33. D-11 type-step calls InjectText(step["text"]). Anchored to the
+#         literal `InjectText(step["text"])` token sequence Plan 04-02 emits
+#         in the DispatchStep type-branch. SendText backend (literal-
+#         interpretation; one atomic SendInput batch per MS Remarks). ----
+if [ -f "$MAIN" ] \
+   && grep -qE 'InjectText\(step\["text"\]\)' "$MAIN"; then
+    pass "33. D-11 type-step = InjectText(step[\"text\"]) (SendText backend; literal-interpretation; atomic SendInput batch)"
+else
+    p4red "33. InjectText(step[\"text\"]) missing in dispatcher (EXPECTED-RED until Plan 04-02; D-11 type-step contract)"
+fi
+
+# --- 34. D-05 chunked-wait signature: the wait branch contains ALL three
+#         load-bearing tokens of the interruptible-wait loop:
+#           A_TickCount      (monotonic deadline reference)
+#           Sleep(           (chunked sleep, paren form so Sleep arg is an
+#                             expression not a bare integer literal -- D-05
+#                             `Sleep(remaining < 10 ? remaining : 10)`)
+#           if (State.Abort) (intra-wait abort poll)
+#         All three must be present somewhere in source (the DispatchWait
+#         helper body, or inline). NEGATIVE guard: a bare `Sleep step["ms"]`
+#         (whole-duration blocking sleep, D-05 / Pitfall 2 forbidden) must
+#         NOT appear in source. ----------------------------------------
+if [ -f "$MAIN" ]; then
+    tick_ok=0; sleep_paren=0; abort_poll=0; whole_sleep_bad=0
+    grep -qE 'A_TickCount' "$MAIN" && tick_ok=1
+    grep -qE 'Sleep\([^)]' "$MAIN" && sleep_paren=1
+    grep -qE 'if[[:space:]]*\([[:space:]]*State\.Abort' "$MAIN" && abort_poll=1
+    # NEGATIVE: a bare `Sleep step["ms"]` (no paren, direct index) is the
+    # D-05 / Pitfall 2 forbidden shape. The existing Phase-2 stub at line
+    # 743 has `Sleep 50` (bare integer) which is LEGITIMATE and stays after
+    # Plan 04-02 replaces lines 735-744 only if check 37's byte-stable
+    # envelope guard is honored; but post-Plan-04-02 the stub body is
+    # GONE. We forbid only the specific bad shape `Sleep step[`.
+    if grep -qE 'Sleep[[:space:]]+step\[' "$MAIN"; then
+        whole_sleep_bad=1
+    fi
+    if [ "$tick_ok" = 1 ] && [ "$sleep_paren" = 1 ] && [ "$abort_poll" = 1 ] \
+       && [ "$whole_sleep_bad" = 0 ]; then
+        pass "34. D-05 chunked-wait signature: A_TickCount + Sleep(...) + if (State.Abort); no bare Sleep step[\"ms\"] (interruptible wait; SC-2 / SC-3 / ACT-05 / Pitfall 2)"
+    else
+        p4red "34. D-05 chunked-wait signature incomplete OR forbidden bare Sleep step[\"ms\"] present (EXPECTED-RED until Plan 04-02; got tick_ok=$tick_ok sleep_paren=$sleep_paren abort_poll=$abort_poll whole_sleep_bad=$whole_sleep_bad)"
+    fi
+else
+    p4red "34. \$MAIN absent for D-05 chunked-wait scan (EXPECTED-RED until Plan 04-02)"
+fi
+
+# --- 35. D-12 pre-step abort gate: an `if (State.Abort)` (or `if State.Abort`)
+#         line IMMEDIATELY precedes a DispatchStep( call in source. Anchor
+#         technique: extract every line that contains the literal token
+#         `DispatchStep(`, look at the previous non-blank/non-comment line,
+#         and assert it contains `State.Abort`. The `break` keyword must
+#         follow the abort poll within 2 lines (the typical AHK shape is
+#         `if (State.Abort)` followed by `    break` on the next line, or
+#         the brace-form `if (State.Abort) { break }`). ------------------
+if [ -f "$MAIN" ]; then
+    # awk: find lines containing DispatchStep( and inspect the preceding
+    # source-line (skipping blanks + pure-comment lines).
+    gate_ok=$(awk '
+        function is_blank_or_comment(line) {
+            sub(/^[[:space:]]+/, "", line)
+            if (line == "") return 1
+            if (substr(line, 1, 1) == ";") return 1
+            return 0
+        }
+        {
+            lines[NR] = $0
+        }
+        END {
+            ok = 0
+            seen_call = 0
+            for (i = 1; i <= NR; i++) {
+                if (lines[i] ~ /DispatchStep\(/ && lines[i] !~ /^[[:space:]]*;/) {
+                    # Skip the DispatchStep() function DEFINITION line.
+                    if (lines[i] ~ /^[[:space:]]*DispatchStep\([^)]*\)[[:space:]]*\{/) continue
+                    seen_call = 1
+                    # Walk backwards over blanks/comments.
+                    j = i - 1
+                    while (j > 0 && is_blank_or_comment(lines[j])) j--
+                    if (j > 0 && lines[j] ~ /State\.Abort/) {
+                        ok = 1
+                        break
+                    }
+                }
+            }
+            print ok "," seen_call
+        }
+    ' "$MAIN")
+    g_ok=${gate_ok%,*}
+    g_seen=${gate_ok#*,}
+    if [ "$g_ok" = "1" ] && [ "$g_seen" = "1" ]; then
+        pass "35. D-12 pre-step abort gate: if (State.Abort) immediately precedes a DispatchStep( call (SC-3 between-steps <=25 ms threshold)"
+    else
+        p4red "35. D-12 pre-step abort gate missing (EXPECTED-RED until Plan 04-02; got gate_ok=$g_ok seen_call=$g_seen; the if (State.Abort) break MUST precede DispatchStep() in the worker for SC-3)"
+    fi
+else
+    p4red "35. \$MAIN absent for D-12 pre-step-gate scan (EXPECTED-RED until Plan 04-02)"
+fi
+
+# --- 36. D-16 step-shape load-time rejection: ValidateStep function
+#         DEFINED AND reachable from RegisterTriggers BEFORE the first
+#         Hotkey() call. Anchors:
+#           (a) `ValidateStep(...)` function header exists
+#           (b) inside the RegisterTriggers body, a line containing
+#               `ValidateStep(` appears at a LOWER line number than the
+#               FIRST `Hotkey ` line in the same function body
+#         Method (matches the Plan 03-01 RegisterTriggers/RegisterPanic
+#         body-extraction style): awk extracts the RegisterTriggers body
+#         and asserts the line ordering. ---------------------------------
+if [ -f "$MAIN" ]; then
+    validate_def=0
+    grep -qE '^[[:space:]]*ValidateStep\([^)]*\)[[:space:]]*\{' "$MAIN" && validate_def=1
+    # Extract RegisterTriggers body and assert ValidateStep( appears BEFORE
+    # the first Hotkey line.
+    rt_order_ok=0
+    rt_seen_call=0
+    rt_seen_hotkey=0
+    while IFS= read -r line; do
+        case "$line" in
+            *ValidateStep\(*)
+                if [ "$rt_seen_hotkey" = 0 ]; then
+                    rt_seen_call=1
+                fi ;;
+            *Hotkey\ *)
+                if [ "$rt_seen_call" = 1 ] && [ "$rt_seen_hotkey" = 0 ]; then
+                    rt_order_ok=1
+                fi
+                rt_seen_hotkey=1 ;;
+        esac
+    done < <(awk '/^RegisterTriggers\(\)[[:space:]]*\{/,/^\}/' "$MAIN")
+    if [ "$validate_def" = 1 ] && [ "$rt_order_ok" = 1 ]; then
+        pass "36. D-16 ValidateStep defined + called inside RegisterTriggers BEFORE the first Hotkey() line (step-shape load-time rejection; V5 ASVS L1 input validation; aggregated MsgBox UX)"
+    else
+        p4red "36. D-16 ValidateStep missing OR not reached before first Hotkey() (EXPECTED-RED until Plan 04-02; validate_def=$validate_def rt_order_ok=$rt_order_ok; ValidateStep MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path)"
+    fi
+else
+    p4red "36. \$MAIN absent for D-16 ValidateStep scan (EXPECTED-RED until Plan 04-02)"
+fi
+
+# --- 37. D-13 WorkerTick envelope BYTE-STABLE (defence-in-depth). Extract
+#         the WorkerTick body via the check-17/25 sanitize+brace-walk awk,
+#         then assert specific anchor lines are still present at their
+#         expected positions WITHIN the body:
+#           * `if (State.Running || !State.Job)` early-return
+#           * `State.Running := true` single-flight close
+#           * `State.Abort := false` fresh-run reset
+#           * `try {` body open
+#           * `} finally {` envelope marker
+#           * `ReleaseHeldModifiers_Stub()` modifier-release call
+#           * `State.Running := false` single-flight open
+#         If any of those tokens is MISSING from the WorkerTick body, the
+#         Phase-2 single-flight + modifier-release contract is broken and
+#         the SC-4 invariant collapses. D-13 forbids touching them. ------
+if [ -f "$MAIN" ]; then
+    wt_start=$(grep -nE '^[[:space:]]*WorkerTick\(\)[[:space:]]*\{' "$MAIN" | head -1 | cut -d: -f1 || true)
+    if [ -n "$wt_start" ]; then
+        wt_body=$(awk -v s="$wt_start" '
+            function sanitize(line) {
+                gsub(/"[^"]*"/, "\"\"", line)
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            {
+                if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print c
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
+        env_ok=1
+        for tok in 'State\.Running[[:space:]]*\|\|[[:space:]]*\!State\.Job' \
+                   'State\.Running[[:space:]]*:=[[:space:]]*true' \
+                   'State\.Abort[[:space:]]*:=[[:space:]]*false' \
+                   '^[[:space:]]*try[[:space:]]*\{' \
+                   '\}[[:space:]]*finally[[:space:]]*\{' \
+                   'ReleaseHeldModifiers_Stub\(\)' \
+                   'State\.Running[[:space:]]*:=[[:space:]]*false' \
+                   'DispatchStep\('; do
+            # Rule-1 deviation: the original 7-token envelope check would
+            # PASS pre-Plan-04-02 (the Phase-2 stub envelope is already
+            # byte-stable today), contradicting this plan's stated "7 RED"
+            # verification gate. The added `DispatchStep(` anchor inside the
+            # WorkerTick body asserts the Phase-4 loop body has REPLACED the
+            # Phase-2 stub-loop (lines 735-744). Plan 04-02 emits the
+            # `for step in binding["steps"] { ... DispatchStep(step) }` body
+            # that flips this RED -> GREEN. The remaining 7 tokens are the
+            # byte-stable envelope guard D-13 enforces.
+            if ! printf '%s\n' "$wt_body" | grep -qE "$tok"; then
+                env_ok=0
+                break
+            fi
+        done
+        if [ "$env_ok" = 1 ]; then
+            pass "37. D-13 WorkerTick envelope byte-stable AND Phase-4 loop body present (try/finally + single-flight gate + State.Abort reset + ReleaseHeldModifiers_Stub call all preserved; DispatchStep( called from worker loop body; SC-4 no-stuck-modifiers contract inherited from Phase 2/3)"
+        else
+            p4red "37. D-13 WorkerTick envelope tampered OR Phase-4 loop body absent (EXPECTED-RED until Plan 04-02; one of: try/finally / State.Running / State.Abort / ReleaseHeldModifiers_Stub envelope anchor MISSING from WorkerTick body, OR DispatchStep( call not yet present in worker loop body; SC-4 broken or Phase-4 dispatcher not landed)"
+        fi
+    else
+        p4red "37. WorkerTick() definition not found (EXPECTED-RED until Plan 04-02; D-13 envelope guard needs WorkerTick to exist)"
+    fi
+else
+    p4red "37. \$MAIN absent for D-13 envelope scan (EXPECTED-RED until Plan 04-02)"
+fi
+
 echo "------------------------------------------------------------"
 echo "Reminder: static green != on-target proof. Phase-1"
 echo "SC-1/SC-3/SC-4/SC-5 remain human_needed until the operator"
@@ -892,9 +1205,19 @@ if [ "$expected_red" -gt 0 ]; then
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
     echo "as of Plan 01-03/02-03/02.1-03/03-03; treating this as a hard failure."
 fi
+if [ "$p4_red" -gt 0 ]; then
+    echo "PHASE 4: $p4_red check(s) EXPECTED-RED (Phase-4 source not yet"
+    echo "written; Plan 04-02 turns 31-37 green; Plan 04-03 finalizes them"
+    echo "by flipping p4red() -> fail() AND removing the p4_red mechanism,"
+    echo "mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 / Plan 03-03"
+    echo "26-30 finalize discipline). This is NOT a failure -- p4_red does"
+    echo "NOT enter the exit-0 gate (the gate stays"
+    echo "[ fails -eq 0 ] && [ expected_red -eq 0 ])."
+fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
-    echo "RESULT: ALL static checks 1-30 PASS (Phase-1 + Phase-2 +"
-    echo "Phase-2.1 + Phase-3 static contract met); there are NO"
+    echo "RESULT: ALL static checks 1-30 PASS (Phase-4 31-37 may be"
+    echo "EXPECTED-RED via p4_red until Plan 04-02 lands); Phase-1 +"
+    echo "Phase-2 + Phase-2.1 + Phase-3 static contract met; there are NO"
     echo "EXPECTED-RED checks remaining for ANY phase (the Phase-3"
     echo "wave-deferral is finalized by Plan 03-03, mirroring the"
     echo "Phase-1 8-9 / Phase-2 12-20 / Phase-2.1 21-25 finalize);"
