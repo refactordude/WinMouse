@@ -1,17 +1,17 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
+milestone: v9.7
 milestone_name: milestone
-status: verifying
-stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-05-21T13:24:40.961Z"
+status: executing
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-05-21T15:07:28.067Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 8
   completed_phases: 6
-  total_plans: 17
-  completed_plans: 17
-  percent: 100
+  total_plans: 20
+  completed_plans: 18
+  percent: 90
 ---
 
 # Project State
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-18)
 
 **Core value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
-**Current focus:** Phase 04 — sequence-engine
+**Current focus:** Phase 05 — image-click-capture
 
 ## Current Position
 
-Phase: 5
-Plan: Not started
-Status: Phase complete — ready for verification
+Phase: 05 (image-click-capture) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
 Last activity: 2026-05-21
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
@@ -74,6 +74,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 04-sequence-engine P04-01 | 13min | 2 tasks | 2 files |
 | Phase 04 P02 | 5 | 2 tasks | 1 files |
 | Phase 04 P03 | 8min | 2 tasks | 1 files |
+| Phase 05-image-click-capture P05-01 | 10min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -113,6 +114,9 @@ Recent decisions affecting current work:
 - [Phase 04]: [Phase 04-sequence-engine]: Rule-1 deviation -- brace single-line 'if (State.Abort) { break }' form used for the D-12 pre-step abort gate; the plan template's multi-line shape would fail check 35's awk anchor (walks back ONE non-blank-non-comment line from DispatchStep() requiring State.Abort match). Plan 04-02 explicitly lists the brace form as acceptable; semantically identical, AHK v2 idiomatic.
 - [Phase 04-sequence-engine]: Plan 04-03 finalize: every p4red() in scripts/check-foundation.sh flipped to fail(); p4_red counter + p4red() helper + WAVE 0 Phase-4 substrate banner + informational PHASE 4 footer if-block all REMOVED entirely (not just renamed); mirrors Plan 02-03 / 02.1-03 / 03-03 finalize discipline; checks 31-37 are now ordinary MANDATORY checks counted in fails -- any missing/violating token forces exit 1. No remaining wave-deferral for ANY phase.
 - [Phase 04-sequence-engine]: Plan 04-03 Task 2: 5 off-tree negative-test fixtures (F1-F5, in /tmp NEVER committed) proved each new Phase-4 MUST-PASS check is load-bearing in its bad direction (F1 drop ValidateStep call -> check 36 FAIL; F2 swap InjectText for Send -> check 33 FAIL; F3 remove pre-step abort gate -> check 35 FAIL; F4 replace DispatchWait body with bare Sleep step[ms] -> check 34 FAIL; F5 remove State.Running:=false from WorkerTick finally -> check 37 FAIL). Canonical src/WinMouse.ahk + scripts/check-foundation.sh byte-stable across the full lifecycle (md5 PRE = md5 POST for both); Phase-1 md5 9268f2bf... frozen.
+- [Phase 05-image-click-capture]: Vendored FindTextDpi v9.1 (Descolada AHK-v2-libraries mirror) instead of canonical feiyue v9.7+: forum t=116471 was 403 from Linux dev box; alexmk92 mirror is v8.9 too old; Ixiko mirror 404. v9.1 meets functional spec (binarization + err0/err1 + single .ahk + Ahk2Exe-safe). FINAL md5 1ae0054b50a11cc9c0e5e939dab6a21c frozen via check 39. Residual: v9.7+ dilation algorithm not explicit; SC-9 a-f UAT confirms reliability; future tag-bump can replace once v9.7+ public mirror surfaces.
+- [Phase 05-image-click-capture]: Phase-5 wave-deferral substrate (Plan 05-01): 9 forward-looking static checks 38-46 anchored to executable AHK tokens via NEW p5_red counter (mirrors p2_red / p21_red / p3_red / p4_red); p5_red SEPARATE from fails/expected_red — exit-0 gate byte-unchanged. Pre-Plan-05-02 state: 39 PASS + 7 RED + 0 FAIL. Checks 39 (md5 freeze) + 46 (Phase-4 envelope byte-stable) PASS immediately by design — both are byte-stability guards, not source-presence guards.
+- [Phase 05-image-click-capture]: Honored D-22: SC-9 a-f extends docs/PHASE2-TEST-PROTOCOL.md IN PLACE (no PHASE5-TEST-PROTOCOL.md created); SC-9b (not-found abort) + SC-9c (ambiguity abort) HIGH-priority 'wrong click is worse than no click' invariants — FAIL on either blocks shipping image-click. SC-1..SC-8 prose 543 lines byte-stable (diff confirms). Mirrors Plan 02.1-01 / 03-01 / 04-01 extend-in-place precedent.
 
 ### Pending Todos
 
@@ -131,6 +135,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-21T12:13:28.553Z
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-05-21T15:07:10.276Z
+Stopped at: Completed 05-01-PLAN.md
 Resume file: None
