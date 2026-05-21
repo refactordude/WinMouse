@@ -131,10 +131,12 @@ Plans:
   4. The per-step match tolerance / similarity threshold is user-settable, an image-click step's search can optionally be restricted to an X,Y,W,H region, and on any step failure the tool reports which step failed and why (including match score + runner-up score for image steps)
   5. The on-screen coordinate-capture hotkey records the virtual-desktop X,Y (same coordinate space as injection, verified by capture→inject round-trip at the target display scaling) into the step being edited
   6. A per-step wait-for-appearance timeout is user-settable; a zero/unset value preserves the single-shot fail-fast behavior (backward compatible), and while waiting the global panic key remains responsive and aborts the wait promptly (consistent with the delay step / SAFE-01)
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 05-01: TBD
+- [ ] 05-01-PLAN.md — Wave-0 substrate: vendor lib/FindText.ahk (v2 >= v9.7) with WinMouse provenance header + extend check-foundation.sh with Phase-5 checks 38-46 (EXPECTED-RED via new p5_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-9 a-f (IMG-01..05 + ACT-02 + STEP-04 behavioral scenarios)
+- [ ] 05-02-PLAN.md — Source: ONE new #Include lib/FindText.ahk below Phase-1 byte-frozen region + ValidateImageFields adjacent to ValidateClickFields + case "image": arm in ValidateStep + DispatchImage + ReportStepFailure + FormatFailurePayload in Phase-4 dispatcher cluster + case "image": arm in DispatchStep + DispatchStep(step, idx) signature + WorkerTick for idx,step extension + CaptureCoord + RegisterCaptureKey + RegisterCaptureKey() call site (D-08 / D-09 / D-12 / D-13 / D-16 / D-19 / D-20 / D-24 / D-28)
+- [ ] 05-03-PLAN.md — Finalize gate: flip p5red() to fail() + remove p5_red mechanism + WAVE 0 banner + PHASE 5 footer + 6 off-tree negative-test fixtures (F1 lib/FindText.ahk md5 drift -> check 39; F2 case "image" missing -> check 40; F3 ValidateImageFields call missing -> check 41; F4 NumpadDel registration missing -> check 42; F5 FindText( missing from wait-loop -> check 44; F6 0.05 ambiguity literal changed -> check 45); mirrors Plan 02-03 / 02.1-03 / 03-03 / 04-03 finalize discipline
 
 ### Phase 6: UI
 **Goal**: Build the tray and bindings-management UI last, as a pure consumer of the stable model (Phase 1), engine (Phase 4), and image-click (Phase 5) — so UI-thread logic can never leak into the hook/worker contracts.
