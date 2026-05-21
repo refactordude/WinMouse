@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-05-21T12:00:58.559Z"
+status: verifying
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-05-21T12:13:43.288Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 8
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 17
-  completed_plans: 16
-  percent: 94
+  completed_plans: 17
+  percent: 100
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 
 Phase: 04 (sequence-engine) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-05-21
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
@@ -72,6 +72,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 03-input-injection P03 | 25 | 2 tasks | 1 files |
 | Phase 04-sequence-engine P04-01 | 13min | 2 tasks | 2 files |
 | Phase 04 P02 | 5 | 2 tasks | 1 files |
+| Phase 04 P03 | 8min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,8 @@ Recent decisions affecting current work:
 - [Phase 04-sequence-engine]: Phase-4 wave-0 substrate: 7 forward-looking static checks 31-37 anchored to executable AHK tokens (D-01/05/08/11/12/13/16); NEW p4_red counter separate from fails/expected_red (does NOT enter exit-0 gate); SC-8 a-d extends docs/PHASE2-TEST-PROTOCOL.md IN PLACE per D-20 (no PHASE4-TEST-PROTOCOL.md created); checks 32 + 37 Rule-1-tightened to require Phase-4 dispatcher argument shape (step[...]) and DispatchStep( call inside WorkerTick body so all 7 are naturally RED pre-Plan-04-02 — preserves the plan's stated 7-RED verification gate
 - [Phase 04]: [Phase 04-sequence-engine]: Plan 04-02 lands Phase-4 source in src/WinMouse.ahk -- DispatchStep + DispatchClick + DispatchWait + MouseBtnName cluster between SetTimer Watchdog and Phase-3 banner; ValidateStep + ValidateClickFields adjacent to ClassifyAndValidate; step-shape validation loop inside RegisterTriggers per-binding try (D-16, ValueError folds into existing aggregated MsgBox); WorkerTick stub body replaced with for-step dispatcher (TriggerIndex lookup + D-17 defensive guard + D-12 pre-step abort gate + DispatchStep call). 37/37 PASS; Phase-1 md5 + Phase-3 region byte-stable.
 - [Phase 04]: [Phase 04-sequence-engine]: Rule-1 deviation -- brace single-line 'if (State.Abort) { break }' form used for the D-12 pre-step abort gate; the plan template's multi-line shape would fail check 35's awk anchor (walks back ONE non-blank-non-comment line from DispatchStep() requiring State.Abort match). Plan 04-02 explicitly lists the brace form as acceptable; semantically identical, AHK v2 idiomatic.
+- [Phase 04-sequence-engine]: Plan 04-03 finalize: every p4red() in scripts/check-foundation.sh flipped to fail(); p4_red counter + p4red() helper + WAVE 0 Phase-4 substrate banner + informational PHASE 4 footer if-block all REMOVED entirely (not just renamed); mirrors Plan 02-03 / 02.1-03 / 03-03 finalize discipline; checks 31-37 are now ordinary MANDATORY checks counted in fails -- any missing/violating token forces exit 1. No remaining wave-deferral for ANY phase.
+- [Phase 04-sequence-engine]: Plan 04-03 Task 2: 5 off-tree negative-test fixtures (F1-F5, in /tmp NEVER committed) proved each new Phase-4 MUST-PASS check is load-bearing in its bad direction (F1 drop ValidateStep call -> check 36 FAIL; F2 swap InjectText for Send -> check 33 FAIL; F3 remove pre-step abort gate -> check 35 FAIL; F4 replace DispatchWait body with bare Sleep step[ms] -> check 34 FAIL; F5 remove State.Running:=false from WorkerTick finally -> check 37 FAIL). Canonical src/WinMouse.ahk + scripts/check-foundation.sh byte-stable across the full lifecycle (md5 PRE = md5 POST for both); Phase-1 md5 9268f2bf... frozen.
 
 ### Pending Todos
 
@@ -127,6 +130,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-21T12:00:58.535Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-05-21T12:13:28.553Z
+Stopped at: Completed 04-03-PLAN.md
 Resume file: None
