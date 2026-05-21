@@ -695,30 +695,43 @@ fi
 # --- 29. Absolute mouse: AHK MouseMove (PRIMARY) + CoordMode Screen + the
 #         raw DllCall("SendInput",… mouse fallback is COMMENTED-only
 #         (RESEARCH NOTE B). Plus: NO active raw DllCall keyboard injection
-#         anywhere (RESEARCH NOTE E sanitize-then-grep). ------------------
-#  The sanitize+grep technique mirrors check 17/25 exactly: blank every
-#  double-quoted string literal, strip the trailing AHK `;` line comment
-#  per line, then grep the SANITIZED whole file for DllCall("SendInput".
-#  A surviving match == active raw injection (FAIL, regardless of whether
-#  it would have been keyboard or mouse -- the locked decision is "raw
-#  DllCall keyboard is FORBIDDEN; raw DllCall mouse is COMMENTED ONLY").
+#         anywhere (RESEARCH NOTE E comment-strip-then-grep). -------------
+#  The comment-strip-then-grep technique parallels check 17/25's sanitize
+#  discipline (anchored to EXECUTABLE AHK lines, never prose), but for
+#  this check we MUST preserve string-literal contents -- the very token
+#  we are looking for (`"SendInput"`) is INSIDE a quoted string literal,
+#  so blanking strings (as check 17/25 do for token-name forbidden lists)
+#  would create a false negative. Plan 03-03 auto-fix [Rule 1 - Bug]:
+#  the Plan 03-01 sanitize-and-grep variant blanked "SendInput" along
+#  with every other quoted string, making the subsequent grep for
+#  DllCall("SendInput" never match (so an uncommented active raw
+#  DllCall("SendInput",...) silently PASSED). The fix preserves string
+#  contents and only strips trailing `;` line comments before grep.
+#  A surviving match in the comment-stripped text == active raw injection
+#  (FAIL, regardless of whether it would have been keyboard or mouse --
+#  the locked decision is "raw DllCall keyboard is FORBIDDEN; raw DllCall
+#  mouse is COMMENTED ONLY").
 if [ -f "$MAIN" ]; then
     mm_ok=0; cm_ok=0
     grep -qE '^[[:space:]]*MouseMove[[:space:]]+' "$MAIN" && mm_ok=1
     grep -qE 'CoordMode[[:space:]]+"Mouse"[[:space:]]*,[[:space:]]*"Screen"' "$MAIN" && cm_ok=1
-    # Sanitize the whole file the same way check 17/25 sanitize handler
-    # bodies, then grep for an ACTIVE raw SendInput DllCall.
-    sanitized=$(awk '
-        function sanitize(line) {
-            gsub(/"[^"]*"/, "\"\"", line)
+    # Strip trailing AHK line comments (`;` at start of line or preceded
+    # by whitespace begins a comment) WITHOUT blanking string literals,
+    # then grep the comment-stripped file for an ACTIVE raw SendInput
+    # DllCall. Preserving the "SendInput" string literal is load-bearing
+    # for this check (see banner above; mirrors check 17/25's discipline
+    # of anchoring to executable lines, while honoring that this check's
+    # forbidden token lives inside a quoted string).
+    stripped=$(awk '
+        {
+            line = $0
             if (match(line, /(^|[ \t])+;.*/))
                 line = substr(line, 1, RSTART - 1)
-            return line
+            print line
         }
-        { print sanitize($0) }
     ' "$MAIN")
     dll_active=0
-    if printf '%s\n' "$sanitized" | grep -qE 'DllCall\([[:space:]]*"SendInput"'; then
+    if printf '%s\n' "$stripped" | grep -qE 'DllCall\([[:space:]]*"SendInput"'; then
         dll_active=1
     fi
     if [ "$mm_ok" = 1 ] && [ "$cm_ok" = 1 ] && [ "$dll_active" = 0 ]; then
