@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Phase 2.1 (General-Key Triggers) complete — 3/3 plans, code-review clean (3 info fixed, re-review clean), verification human_needed (02.1-HUMAN-UAT.md, SC-6 a–f). Next: Phase 3 (Input Injection). Operator UAT pending for Phases 0/1/2/2.1 (all tracked, non-blocking)."
-last_updated: "2026-05-20T03:32:09.182Z"
-last_activity: 2026-05-20 -- Phase 3 planning complete
+stopped_at: "Completed 03-01-PLAN.md (Phase-3 Wave-0 validation substrate; checks 26-30 EXPECTED-RED via p3_red; SC-7 a-e in PHASE2-TEST-PROTOCOL.md). Next: 03-02 Phase-3 source-writing wave."
+last_updated: "2026-05-21T03:24:34.983Z"
+last_activity: 2026-05-21
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 14
-  completed_plans: 11
-  percent: 79
+  completed_plans: 12
+  percent: 86
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-18)
 
 **Core value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
-**Current focus:** Phase 3 — Input Injection (next)
+**Current focus:** Phase 03 — input-injection
 
 ## Current Position
 
-Phase: 3
-Plan: Not started
+Phase: 03 (input-injection) — EXECUTING
+Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-05-20 -- Phase 3 planning complete
+Last activity: 2026-05-21
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
 
@@ -66,6 +66,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 02.1-general-key-triggers P01 | — | 2 tasks | 2 files (check-foundation.sh ch21-25, PHASE2-TEST-PROTOCOL.md SC-6) |
 | Phase 02.1-general-key-triggers P02 | — | 2 tasks | 1 file (src/WinMouse.ahk: HkPrefix+ClassifyAndValidate) |
 | Phase 02.1-general-key-triggers P03 | — | 2 tasks | 1 file (check-foundation.sh finalize 21-25) |
+| Phase 03 P01 | 7 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,9 @@ Recent decisions affecting current work:
 - [Phase 02-hook-engine]: AHK-native keyboard hook ($-forced Hotkey + InstallKeybdHook); sub-ms hook/up/panic handlers (Critical -1 + atomic flag only); both NumLock name families; State.Pressed up-edge guard for run-once; single-flight gate; $Pause+$CtrlBreak synchronous abort (Ctrl+NumLock edge accepted); unconditional periodic InstallKeybdHook(true,true) watchdog re-arm; WorkerTick is a Phase-2 stub (real steps Phase 4, modifier-release Phase 3)
 - [Roadmap]: TRIG-05 added 2026-05-19 (user scope decision) — triggers may also be modifier+regular-key (Ctrl+Alt+F class), not only numpad. Universal anti-clobber: every trigger needs ≥1 modifier (numpad ≥1, general ≥2 of Ctrl/Alt/Shift), no Win key, matched swallowed. Delivered by INSERTED Phase 2.1 (General-Key Triggers), executed before Phase 3
 - [Phase 02.1-general-key-triggers]: Registration-time-only generalization of Phase 2 — combination-aware HkPrefix + ClassifyAndValidate (de-duplicated modifier count; classifier anchored A–Z/F1–F24/top-row 0–9 case-insensitive Fn, no NumpadN collision); zero-mod/Win/single-mod-general rejected via the existing per-binding catch→bad.=→aggregated MsgBox, never Hotkey()-registered; numpad arm keeps NumpadOffAlias dual-family + relaxed ≥1; forward-compatible config superset (legacy {mod,key} numpad bindings still valid); hook handlers/WorkerTick/Watchdog untouched; static gate now 25 checks; Phase-1 md5 9268f2bf... gate-anchored
+- [Phase 03]: Phase-3 RED is INFORMATIONAL via separate p3_red counter; exit-0 gate ([ fails -eq 0 ] && [ expected_red -eq 0 ]) is byte-unchanged. Mirrors Plan 02-01 p2_red / Plan 02.1-01 p21_red precedent.
+- [Phase 03]: SC-7 a-e extends docs/PHASE2-TEST-PROTOCOL.md IN PLACE; no PHASE3-TEST-PROTOCOL.md created (locked decision). SC-1..SC-6 prose byte-stable (diff confirms).
+- [Phase 03]: Check 29 reuses check 17/25 sanitize+grep awk verbatim to distinguish commented vs ACTIVE DllCall("SendInput",...); commented mouse fallback OK, active raw keyboard injection FORBIDDEN (RESEARCH NOTE E).
 
 ### Pending Todos
 
@@ -107,6 +111,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-19 (/gsd-autonomous --from 1)
-Stopped at: Phase 2.1 (General-Key Triggers) complete — 3/3 plans, code-review clean (3 info fixed, re-review clean), verification human_needed (02.1-HUMAN-UAT.md, SC-6 a–f). Next: Phase 3 (Input Injection). Operator UAT pending for Phases 0/1/2/2.1 (all tracked, non-blocking).
+Last session: 2026-05-21T03:24:23.276Z
+Stopped at: Completed 03-01-PLAN.md (Phase-3 Wave-0 validation substrate; checks 26-30 EXPECTED-RED via p3_red; SC-7 a-e in PHASE2-TEST-PROTOCOL.md). Next: 03-02 Phase-3 source-writing wave.
 Resume file: None
