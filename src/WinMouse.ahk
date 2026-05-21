@@ -816,18 +816,31 @@ WorkerTick() {
     State.Job := 0
     State.Abort := false                    ; fresh run
     try {
-        ; --- STUB sequence loop: Phase 4 replaces this body with real
-        ;     step dispatch (small SendInput batches). The stub proves the
-        ;     control contract only. ---
-        loop 20 {
-            if (State.Abort)                ; checked BETWEEN every step
-                break
-            ; Bounded inter-step wait. Phase 4's real waits (ACT-05) MUST
-            ; also poll State.Abort inside the wait (SAFE-01). The stub
-            ; uses a short bounded sleep here purely to make the abort
-            ; window observable to the operator -- this is OFF-hook so it
-            ; does NOT violate the hook-discipline invariant.
-            Sleep 50
+        ; --- PHASE 4 step dispatcher (D-13: replaces lines 735-744 ONLY;
+        ;     the surrounding try/finally envelope at lines 727-733 +
+        ;     745-752 is BYTE-STABLE). --------------------------------
+        ; Look up the binding via the Phase-2.1 TriggerIndex (O(1)
+        ; A_ThisHotkey -> binding map populated at lines 615 + 629).
+        ; Defensive guards (D-17): a missing binding / non-Map / no
+        ; "steps" / non-Array steps gracefully no-ops through the
+        ; finally cleanup. Load-time validation (D-16) makes a real
+        ; bad-shape step structurally impossible at this point;
+        ; defence in depth.
+        binding := TriggerIndex.Has(job) ? TriggerIndex[job] : 0
+        if !(binding is Map && binding.Has("steps")
+                && binding["steps"] is Array)
+            return
+        for step in binding["steps"] {
+            ; D-12 pre-step abort gate; SC-3 between-steps <=25 ms.
+            ; Brace single-line `if (State.Abort) { break }` form: check
+            ; 35's awk anchor walks backward from the DispatchStep( line
+            ; skipping ONLY blanks/comments and requires the immediately-
+            ; preceding non-blank-non-comment source line to contain
+            ; `State.Abort`. Keeping the `if` + `break` together as one
+            ; brace-form line preserves that adjacency invariant while
+            ; staying byte-clean per the plan's preferred shape.
+            if (State.Abort) { break }
+            DispatchStep(step)                  ; Phase-4 dispatcher
         }
     } finally {
         ; CONTRACT (Phase 2 DEFINES, Phase 3 IMPLEMENTS): on abort OR normal
@@ -905,6 +918,102 @@ Watchdog() {
 ; tight enough for low dispatch latency, watchdog low-frequency (A3).
 SetTimer WorkerTick, 25
 SetTimer Watchdog, 3000
+
+; ============================================================================
+;  PHASE 4  --  Sequence Engine  (ACT-01 click / ACT-03 type / ACT-05 wait)
+; ----------------------------------------------------------------------------
+;  Consumer of the Phase-3 Inject* chokepoints (RESEARCH NOTE C stable API
+;  surface). Sits BETWEEN the Phase-2 worker (WorkerTick at line ~723) and
+;  the Phase-3 injector region (line ~822 onwards in source order).
+;  Switches on the discriminated-union step["type"] in {click,type,wait}
+;  (D-01, D-02); every step type calls one or two Inject* primitives --
+;  NEVER Send/SendInput/Click/MouseMove directly (bypasses the chokepoint
+;  contract; 04-RESEARCH.md anti-patterns).
+;
+;  Locked discipline:
+;    * D-08 click = InjectMouseMove THEN InjectMouseButton (two Inject*
+;      calls; the abort-poll boundary lives in WorkerTick BETWEEN steps,
+;      NOT here; Pitfall 1 -- a panic between the two calls is harmless,
+;      leaving the cursor at the target without a click)
+;    * D-09 click count strictly in {1, 2}; count == 2 -> "Double", else
+;      "Click" (load-time validated by ValidateClickFields)
+;    * D-10 lowercase-on-disk -> title-case-for-API mapping via
+;      MouseBtnName (Pitfall 6)
+;    * D-11 type = InjectText one call (SendText backend; literal-
+;      interpretation; one atomic SendInput batch per MS Remarks; mid-
+;      string abort OUT OF SCOPE)
+;    * D-05 wait = A_TickCount deadline + Sleep(remaining < 10 ? remaining
+;      : 10) chunked loop with State.Abort poll at 100 Hz (D-06; SC-2 /
+;      SC-3 / Pitfall 2)
+;    * D-12 pre-step abort gate lives in the WorkerTick for-loop ABOVE
+;      this cluster; not inside Inject* calls (intra-call atomic per MS
+;      Remarks; Pitfall 1)
+;    * D-13 WorkerTick try/finally envelope (lines 727-733 + 745-752)
+;      BYTE-STABLE; only the loop body inside try is the legal edit window
+;      (SC-4 no-stuck-modifiers inherited; check 37 enforces)
+;    * D-17 worker-time anomaly (load-validated bad-shape step at runtime)
+;      handled by the WorkerTick defensive guard above; this cluster does
+;      not re-check shape (trusts the load-time validator -- Pitfall 3)
+;  Static gate anchors:
+;    check 31 -> DispatchStep defined + switches on step["type"]
+;    check 32 -> InjectMouseMove( AND InjectMouseButton( called
+;    check 33 -> InjectText(step["text"]) literal
+;    check 34 -> A_TickCount + Sleep( + if (State.Abort) all present
+;    check 35 -> if (State.Abort) immediately precedes DispatchStep(
+; ============================================================================
+
+DispatchStep(step) {
+    switch step["type"] {
+        case "click":  DispatchClick(step)
+        case "type":   InjectText(step["text"])
+        case "wait":   DispatchWait(step["ms"])
+    }
+}
+
+DispatchClick(step) {
+    ; D-08 two-call invariant: move + button as SEPARATE Inject* calls.
+    ; The abort-poll boundary lives BETWEEN steps in WorkerTick (D-12),
+    ; NOT here. A panic between InjectMouseMove and InjectMouseButton
+    ; leaves the cursor at the target without a click -- harmless per
+    ; D-08. Pitfall 1: do NOT add `if (State.Abort) break` between these
+    ; two lines (intra-step poll buys nothing; SendInput is intra-call
+    ; atomic per MS Remarks).
+    InjectMouseMove(step["x"], step["y"])
+    InjectMouseButton(MouseBtnName(step["button"])
+        , step["count"] == 2 ? "Double" : "Click")
+}
+
+DispatchWait(ms) {
+    ; D-05 interruptible wait. A_TickCount = monotonic ms since system
+    ; start (AHK v2 docs; 49.7-day wrap accepted per ASSUMED A1 in
+    ; 04-RESEARCH.md -- not a Phase-4 blocker because QA waits are
+    ; bounded). 10 ms chunk = 100 Hz abort poll (D-06; below human
+    ; perception). Sleep( ... ) with arg is the AHK v2 idiomatic form;
+    ; the bare `Sleep ms` (Pitfall 2 / whole-duration) is FORBIDDEN.
+    ; Edge: ms == 0 -> target == A_TickCount -> first iteration's
+    ; `remaining <= 0` -> loop exits without sleeping (valid per D-03).
+    global State
+    target := A_TickCount + ms
+    loop {
+        if (State.Abort)
+            break
+        remaining := target - A_TickCount
+        if (remaining <= 0)
+            break
+        Sleep(remaining < 10 ? remaining : 10)
+    }
+}
+
+; Lowercase-on-disk -> title-case-for-Phase-3-API mapping. Pitfall 6:
+; passing raw lowercase to InjectMouseButton (which documents Left/Right/
+; Middle title-case) works at runtime due to AHK's case-insensitivity,
+; but breaks the documented Phase-3 chokepoint contract; future code
+; reviewers may "fix" inconsistently. Validator (D-03) keeps lowercase on
+; disk (left/right/middle); title-casing is dispatcher-only.
+MouseBtnName(s) =>
+    s == "right"  ? "Right"
+  : s == "middle" ? "Middle"
+                  : "Left"
 
 ; ============================================================================
 ;  PHASE 3  --  Input Injection  (ACT-04, SC-2 sentinel, SC-3 release, SC-4 abs mouse)
