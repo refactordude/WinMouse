@@ -610,8 +610,8 @@ RegisterTriggers() {
                 throw ValueError("binding '" nm "': duplicate trigger "
                     . onHk " (already bound by '" seen[onHk] "')")
             seen[onHk] := nm
-            Hotkey onHk,        TriggerHandler     ; $-forced; matched=swallowed
-            Hotkey onHk " up",  TriggerUpHandler   ; paired key-UP (Pitfall 2)
+            Hotkey onHk,        TriggerHandler,    "I1"     ; $-forced; "I1" = AHK-native sentinel (Phase 3)
+            Hotkey onHk " up",  TriggerUpHandler,  "I1"     ; paired key-UP (Pitfall 2) + "I1"
             TriggerIndex[onHk] := b                ; A_ThisHotkey -> binding (O(1))
             if (v.kind == "numpad" && NumpadOffAlias.Has(key)) {
                 ; numpad-branch: ALSO register the NumLock-OFF alias (dual
@@ -624,8 +624,8 @@ RegisterTriggers() {
                     throw ValueError("binding '" nm "': NumLock-OFF alias "
                         . offHk " collides with '" seen[offHk] "'")
                 seen[offHk] := nm
-                Hotkey offHk,        TriggerHandler
-                Hotkey offHk " up",  TriggerUpHandler
+                Hotkey offHk,        TriggerHandler,    "I1"
+                Hotkey offHk " up",  TriggerUpHandler,  "I1"
                 TriggerIndex[offHk] := b
             }
         } catch as e {
@@ -689,8 +689,8 @@ RegisterTriggers()
 ; Non-~ hotkey => the key is swallowed whether or not a sequence is running
 ; => "always armed, swallowed no-op when idle" is satisfied automatically.
 RegisterPanic() {
-    Hotkey "$Pause",     PanicHandler       ; always armed
-    Hotkey "$CtrlBreak", PanicHandler       ; Ctrl+Pause emits CtrlBreak (NOTE 2)
+    Hotkey "$Pause",     PanicHandler,      "I1"   ; always armed; "I1" = Phase-3 AHK-native sentinel
+    Hotkey "$CtrlBreak", PanicHandler,      "I1"   ; Ctrl+Pause emits CtrlBreak (NOTE 2); "I1"
 }
 
 ; HOOK-FIRED THREAD. Pattern 2, verbatim. The ONLY work: set the synchronous
@@ -757,10 +757,12 @@ WorkerTick() {
 ; injector pressed" implementation. Defined here so the abort/cleanup
 ; contract is stable and statically present from Phase 2 onward.
 ReleaseHeldModifiers_Stub() {
-    ; Phase 2: intentionally empty -- the injector that presses modifiers
-    ; does not exist until Phase 3, so there is nothing to release yet.
-    ; The CONTRACT is: WorkerTick's finally ALWAYS calls this exactly once
-    ; per run (abort or normal end). Phase 3 implements the body.
+    ; Phase 3 (RESEARCH NOTE D): NAME preserved so the worker `finally`
+    ; call site (line ~750) stays byte-stable; BODY now delegates to
+    ; the real ReleaseHeldModifiers() defined in the Phase-3 region
+    ; below. The Phase-2 worker's single-flight + try/finally + abort-
+    ; poll structure is UNCHANGED.
+    ReleaseHeldModifiers()
 }
 
 ; Pattern 4 (02-RESEARCH.md, verbatim). Heartbeat + low-frequency watchdog.
