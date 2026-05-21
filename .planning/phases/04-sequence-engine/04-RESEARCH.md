@@ -748,9 +748,15 @@ runs on return/throw/break.]**
 **Total `[ASSUMED]` claims:** 3, all LOW-risk and bounded by operator
 SC-8 / SC-5 soak / Phase 4 falls back to a documented fix path.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Should the worker-time anomaly (D-17) MsgBox-warn the operator
+> All three questions below have explicit **Recommendation:** clauses
+> that were carried into CONTEXT.md decisions and implemented in Plan
+> 04-02. Listed here for traceability; the substantive resolution lives
+> in CONTEXT.md (D-17, D-09, ValidateStep ms bound) and Plan 04-02
+> source.
+
+1. **RESOLVED — Should the worker-time anomaly (D-17) MsgBox-warn the operator
    OR silently set `State.Abort := true` and rely on the load-time
    validator's diagnostic to point at the misshaped step?**
    - What we know: D-17 says "worker itself never blocks on a MsgBox";
@@ -773,7 +779,7 @@ SC-8 / SC-5 soak / Phase 4 falls back to a documented fix path.
      operator UAT, Phase 5 STEP-04 design will replace it with a
      proper failure UI.
 
-2. **Should `step["count"]` accept the case where it's absent and
+2. **RESOLVED — Should `step["count"]` accept the case where it's absent and
    default to 1, OR strictly require it?**
    - What we know: D-03 says `count ∈ {1,2}`. D-09 says `count == 2`
      → Double, else Click. Implicit "else" includes "absent" which
@@ -786,7 +792,7 @@ SC-8 / SC-5 soak / Phase 4 falls back to a documented fix path.
      until Phase 6) — a strict schema gives a precise diagnostic. Phase 6
      UI can default to 1 in the JSON it writes.
 
-3. **Should the `wait` step's `ms` field have a documented upper bound?**
+3. **RESOLVED — Should the `wait` step's `ms` field have a documented upper bound?**
    - What we know: D-03 says `ms ≥ 0`. No upper bound.
    - What's unclear: A 24-hour wait (86,400,000 ms) is technically
      valid per D-03 but never sensible for QA. Lock UI in Phase 6 will
