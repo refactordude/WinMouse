@@ -542,6 +542,77 @@ ClassifyAndValidate(b, nm) {
     return { mods: sym, key: key, kind: kind }
 }
 
+; ----------------------------------------------------------------------
+;  ValidateStep -- Phase-4 step-shape load-time validator (D-16)
+; ----------------------------------------------------------------------
+;  Called from inside the EXISTING RegisterTriggers per-binding try
+;  block (line ~601, AFTER ClassifyAndValidate and BEFORE the first
+;  Hotkey() registration). Throws ValueError caught by the EXISTING
+;  line-631 catch -> bad .= aggregation -> EXISTING line-635 MsgBox.
+;  A binding with a malformed step is NEVER Hotkey-registered (Phase-2.1
+;  invariant: "a non-conforming binding can never swallow a key from the
+;  focused app").
+;
+;  Pitfall 4 discipline: use the `is` OPERATOR (class instance check),
+;  NOT the IsInteger function (which accepts numeric strings). cJson
+;  2.1.0 Dist decodes JSON integers to AHK Integer (verified, RESEARCH
+;  NOTE A3) so `step["x"] is Integer` is true only when the on-disk JSON
+;  is a true number, never a hand-edited `"100"` string.
+;
+;  Diagnostic message shape: "binding '<nm>': step <idx> <reason>" --
+;  operator SC-8d transcribes this verbatim from the aggregated MsgBox.
+; ----------------------------------------------------------------------
+ValidateStep(step, nm, idx) {
+    if !(step is Map)
+        throw ValueError("binding '" nm "': step " idx " is not an object")
+    if !(step.Has("type"))
+        throw ValueError("binding '" nm "': step " idx " missing 'type'")
+    t := step["type"]
+    if !(t is String)
+        throw ValueError("binding '" nm "': step " idx " 'type' is not a string")
+    switch t {
+        case "click":
+            ValidateClickFields(step, nm, idx)
+        case "type":
+            if !(step.Has("text") && step["text"] is String)
+                throw ValueError("binding '" nm "': step " idx
+                    . " (type) needs a 'text' string")
+        case "wait":
+            if !(step.Has("ms") && step["ms"] is Integer && step["ms"] >= 0)
+                throw ValueError("binding '" nm "': step " idx
+                    . " (wait) needs an integer 'ms' >= 0")
+        default:
+            ; D-02: reserved types beyond {click,type,wait} are Phase 5+
+            ; territory (Phase 5 will add "image"); reject here with a
+            ; diagnostic naming the unknown type so a hand-edited
+            ; forward-compat drift is caught at startup.
+            throw ValueError("binding '" nm "': step " idx
+                . " has unknown type '" t "' (v1 supports click/type/wait)")
+    }
+}
+
+ValidateClickFields(step, nm, idx) {
+    if !(step.Has("button") && step["button"] is String)
+        throw ValueError("binding '" nm "': step " idx
+            . " (click) needs 'button' string")
+    btn := step["button"]
+    if !(btn == "left" || btn == "right" || btn == "middle")
+        throw ValueError("binding '" nm "': step " idx " (click) button '"
+            . btn . "' must be left/right/middle")
+    ; D-09: count strictly in {1, 2} (no implicit default per Open Q2
+    ; in 04-RESEARCH.md; strict diagnostic over silent default).
+    if !(step.Has("count") && step["count"] is Integer
+            && (step["count"] == 1 || step["count"] == 2))
+        throw ValueError("binding '" nm "': step " idx
+            . " (click) count must be 1 or 2")
+    if !(step.Has("x") && step["x"] is Integer)
+        throw ValueError("binding '" nm "': step " idx
+            . " (click) needs integer 'x'")
+    if !(step.Has("y") && step["y"] is Integer)
+        throw ValueError("binding '" nm "': step " idx
+            . " (click) needs integer 'y'")
+}
+
 RegisterTriggers() {
     global Cfg, NumpadOffAlias, TriggerIndex
     bad := ""
@@ -599,6 +670,22 @@ RegisterTriggers() {
             ; rejected -- the locked universal anti-clobber guarantee).
             ; Replaces the Phase-2 single-modifier-numpad-only path.
             v   := ClassifyAndValidate(b, nm)     ; {mods, key, kind} or throws
+            ; Phase 4 (D-16): step-shape validation extends the existing
+            ; Phase-2.1 per-binding aggregation. ValueError flows to the
+            ; EXISTING line-631 catch -> bad .= -> EXISTING aggregated
+            ; MsgBox. Zero-step bindings remain valid (legacy Phase-2.1
+            ; backward compat -- they trigger but execute zero steps,
+            ; closed Open Question 1 in 04-RESEARCH.md).
+            if (b.Has("steps")) {
+                if !(b["steps"] is Array)
+                    throw ValueError("binding '" nm "': 'steps' must be a"
+                        . " JSON array")
+                idx := 0
+                for s in b["steps"] {
+                    idx += 1
+                    ValidateStep(s, nm, idx)
+                }
+            }
             pfx := HkPrefix(v.mods)               ; "$^"/"$!"/"$+"/"$^!"/...
             key := v.key
             ; WR-04 (Pitfall 5): the SAME `seen` set guards numpad ON,
