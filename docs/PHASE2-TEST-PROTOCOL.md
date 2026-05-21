@@ -1,4 +1,4 @@
-# Phase 2 (Hook Engine) + Phase 3 (Input Injection) — On-Target Operator Test Protocol
+# Phase 2 (Hook Engine) + Phase 3 (Input Injection) + Phase 4 (Sequence Engine) — On-Target Operator Test Protocol
 
 > **Who runs this:** A human operator with physical access to the real (or an
 > accurately cloned) **Windows 10 Enterprise 2016 LTSB, build 14393** target,
@@ -52,6 +52,26 @@
 > non-regression re-run. The HARD GATE applies to SC-7 with the same
 > discipline: **`human_needed`** until SC-7's filled RESULTS TEMPLATE is
 > returned; an assumed/simulated pass is **REJECTED**.
+>
+> **Phase 4 (Sequence Engine) addition (SC-8 a-d):** WinMouse now has a
+> sequence engine wired between the Phase-2 hook and the Phase-3 injector
+> (`DispatchStep` switching on `step["type"]` in {click,type,wait};
+> two-call click = `InjectMouseMove` then `InjectMouseButton` per D-08;
+> one-call `InjectText(step["text"])` per D-11; D-05 interruptible-wait
+> `A_TickCount` deadline + 10 ms `Sleep` chunks + `State.Abort` poll for
+> ACT-05; D-12 pre-step abort gate before every `DispatchStep` call;
+> D-16 step-shape load-time rejection extending the Phase-2.1
+> `RegisterTriggers` per-binding aggregation; D-13 WorkerTick `try/finally`
+> envelope byte-preserved so the existing `ReleaseHeldModifiers_Stub` +
+> `State.Running := false` contract carries forward unchanged). The
+> static gate `bash scripts/check-foundation.sh` (checks 31–37) anchors the
+> SOURCE shape; it cannot prove a 4-step binding actually executes the
+> artefacts in order on the target, that panic during a 5 000 ms wait
+> actually aborts within 50 ms, that a tight 20-click loop actually aborts
+> within 25 ms between steps, or that a malformed step actually surfaces
+> the aggregated MsgBox at startup. SC-8 a-d is that proof. SC-8 stays
+> **`human_needed`** — an assumed/simulated/inferred pass is **REJECTED**
+> (Phase 0/1/2/2.1/3 hard-gate discipline; Pitfall 5).
 
 ---
 
@@ -516,6 +536,166 @@ not just the ones the static check counted, carry the option).
 
 ---
 
+## SC-8 — Phase 4 (Sequence Engine) behavioral gate
+
+> **Why this exists:** Phase 4 wires the Phase-2 hook (`State.Job`,
+> `TriggerIndex`, single-flight gate) and the Phase-3 injector
+> (`Inject*` chokepoints + `ReleaseHeldModifiers`) into a working
+> trigger-to-completion path: an ordered list of click / type / wait
+> steps runs top-to-bottom exactly once per press, panic during any wait
+> or between any two steps aborts cooperatively, no modifier the injector
+> pressed is left stuck, and a malformed step is REJECTED at startup
+> without making the binding ever fire. The static gate `bash
+> scripts/check-foundation.sh` (checks 31–37) anchors the SOURCE shape
+> (D-05/08/11/12/13/16); it cannot prove the four behaviors above on the
+> real LTSB target. SC-8 is that proof.
+>
+> SC-8 a-d is **`human_needed`** — an assumed/simulated/inferred pass is
+> **REJECTED** (Phase 0/1/2/2.1/3 hard-gate discipline; 04-RESEARCH.md
+> Pitfall 5 — static green is necessary but not sufficient).
+>
+> Latency thresholds are stated as operator-judgement targets (D-07): a
+> stopwatch-grade measurement is not required; the operator reports "felt
+> immediate (under ~50 ms)" / "felt sluggish (over 50 ms)" with a brief
+> note describing the felt experience. If subjectively in doubt, the
+> operator records the doubt; an assumed pass is rejected.
+
+### Pre-SC-8: bindings.json fixtures
+
+Before SC-8, place this in `winmouse.config.json` (beside `WinMouse.exe`)
+and restart WinMouse so the bindings register:
+
+- A binding **SC-8a-bind** with trigger Ctrl+Alt+A (or whatever combo your
+  build can register) and a 4-step `steps[]` array exercising every
+  Phase-4 step type:
+  1. `{"type":"click","button":"left","count":1,"x":<editor-X>,"y":<editor-Y>}`
+     where (X,Y) lands inside an open Notepad text area.
+  2. `{"type":"type","text":"WinMouse Phase 4 SC-8a"}`
+  3. `{"type":"wait","ms":500}`
+  4. `{"type":"click","button":"left","count":2,"x":<word-X>,"y":<word-Y>}`
+     where (X,Y) lands ON a typed word (so a double-click selects it).
+- A binding **SC-8b-bind** with trigger Ctrl+Alt+B whose only step is
+  `{"type":"wait","ms":5000}` — the long-wait fixture for panic latency.
+- A binding **SC-8c-bind** with trigger Ctrl+Alt+C whose 20 steps are each
+  `{"type":"click","button":"left","count":1,"x":<X_i>,"y":<Y_i>}` with
+  varied non-clobbering coordinates (e.g. small horizontal sweep across
+  the Notepad client area) — the tight click loop for between-steps abort
+  latency.
+- A binding **SC-8d-bind** with trigger Ctrl+Alt+D whose `steps[]` contains
+  ONE malformed step (operator picks one — e.g.
+  `{"type":"click","button":"left","count":1,"x":"100","y":200}` with `x`
+  as a STRING instead of an integer; OR
+  `{"type":"image","path":"foo.png"}` (unknown type — D-02 rejection); OR
+  `{"type":"wait","ms":-1}` (negative — D-03 rejection)). At least one
+  OTHER binding (SC-8a-bind reused) must remain valid in the SAME config
+  so SC-8d can verify valid bindings still arm.
+
+If the build does not yet expose a UI/editor (Phase 6 ships that),
+hand-edit `winmouse.config.json` directly per the schema in
+04-CONTEXT.md / D-01.
+
+### SC-8a — Ordered exactly-once 4-step composite (ACT-01 + ACT-03 + ACT-05; SC-1 / SC-4)
+
+1. Open Notepad. Click in it so it has focus. Empty the document. Note
+   the editor coordinates you used in SC-8a-bind step 1 (single left
+   click) and step 4 (double left click).
+2. Press the SC-8a-bind trigger (Ctrl+Alt+A) ONCE.
+3. **Observe** the four artefacts in order:
+   - First a single left click lands at (X,Y) — Notepad's caret repositions.
+   - The literal string `WinMouse Phase 4 SC-8a` appears typed.
+   - A roughly 500 ms pause (perceptibly "the next thing didn't happen
+     immediately").
+   - A double left click at the word coordinate selects (highlights) the
+     word under it.
+4. Verify NO stuck modifier: immediately after the sequence, type the
+   physical character `x` — confirm it arrives as plain `x`, NOT as a
+   chord (no Ctrl-X cut, no Alt-X mnemonic, etc.). Record Y/N.
+5. Verify single-flight clears: press the SC-8a-bind trigger AGAIN —
+   confirm the same 4 artefacts repeat (exactly-once-per-press; not
+   blocked by the just-finished run). Record Y/N.
+
+**PASS** = all four artefacts arrive in order on the first trigger; no
+stuck modifier observable; the second trigger fires the same sequence.
+Any miss = FAIL (likely cause: step iteration order broken / wait step
+swallowed / single-flight gate not reopening / modifier leaked).
+
+### SC-8b — Panic during a long wait (ACT-05; SC-2 / SC-3 wait-abort latency ≤ 50 ms)
+
+1. Empty Notepad and refocus it.
+2. Press the SC-8b-bind trigger (Ctrl+Alt+B) — this enters the 5 000 ms
+   wait step. (Nothing visible happens during the wait — that is the
+   point: it is interruptible time, not a synthetic stall.)
+3. **Within the first ~500 ms** of the wait (well before the natural
+   5 000 ms expiry), press the global panic key (Pause / CtrlBreak).
+4. Verify abort is felt as **immediate** — the operator's subjective
+   measure is "the wait stopped within ~50 ms; it did not feel like it
+   waited a noticeable fraction of a second after the panic press."
+   Record Y/N + a free-text "felt:" note.
+5. Verify NO stuck modifier and verify subsequent trigger works: press
+   physical `x` — arrives as plain `x` (Y/N). Press SC-8a-bind once more
+   — completes its 4 steps normally (Y/N; this re-verifies single-flight
+   cleared after the abort).
+
+**PASS** = abort felt immediate (subjective ≤ 50 ms per D-07); no stuck
+modifier; next trigger fires. Any miss = FAIL (likely cause: wait
+implemented as bare `Sleep <ms>` instead of D-05 chunked loop —
+04-RESEARCH.md Pitfall 2).
+
+### SC-8c — Panic during a tight click loop (ACT-01; SC-3 between-steps latency ≤ 25 ms)
+
+1. Empty Notepad and refocus it. Note the 20 click coordinates in
+   SC-8c-bind so you can recognize a partial sequence.
+2. Press the SC-8c-bind trigger (Ctrl+Alt+C) — the 20-click loop begins
+   firing.
+3. **As soon as you observe the first 2–3 clicks** land (the cursor
+   visibly hops across the click coordinates), press the global panic
+   key.
+4. Verify abort is felt as **immediate-between-steps** — the operator's
+   subjective measure is "the cursor stopped hopping within ~25 ms of
+   the panic; one or at most two more clicks landed, never the full
+   remaining ~17 clicks." Record Y/N + a free-text "felt:" note +
+   "clicks observed before abort: ____ / 20".
+5. Verify NO stuck modifier (physical `x` is plain `x`) AND verify
+   single-flight cleared (re-trigger SC-8a-bind — completes normally).
+   Record Y/N for each.
+
+**PASS** = abort felt between-steps immediate (subjective ≤ 25 ms per
+D-07); the count of clicks observed before abort is small (≤ ~3); no
+stuck modifier; next trigger fires. Any miss = FAIL (likely cause:
+pre-step `if (State.Abort) break` gate missing in the worker — D-12 /
+04-RESEARCH.md Pattern 1).
+
+### SC-8d — Malformed step rejected at startup (D-16; V5 ASVS L1 input validation)
+
+1. Quit WinMouse. Ensure your `winmouse.config.json` contains the
+   `SC-8d-bind` with one malformed step (per Pre-SC-8 setup) AND at
+   least one other valid binding (`SC-8a-bind` reused works fine).
+2. Launch WinMouse.
+3. **Observe** a startup MsgBox listing the rejected binding:
+   - Title: "WinMouse — binding error" (existing Phase-2.1 aggregation
+     surface, reused per D-16).
+   - Body mentions the binding name (e.g. `SC-8d-bind`), the step index
+     (e.g. `step 1` or whichever you malformed), and a reason (e.g.
+     `(click) needs integer 'x'` / `unknown type 'image'` / `(wait)
+     needs an integer 'ms' >= 0`). Transcribe the diagnostic line.
+4. Dismiss the MsgBox.
+5. Verify the malformed binding does NOT fire: press Ctrl+Alt+D
+   (SC-8d-bind's trigger) — confirm NOTHING happens (no click, no
+   type, no error). Record Y/N.
+6. Verify the OTHER binding still fires: press SC-8a-bind's trigger —
+   confirm the full 4-step composite runs (re-uses SC-8a's PASS
+   criteria). Record Y/N.
+
+**PASS** = the malformed binding is named in the startup MsgBox with the
+correct step index + reason; the malformed binding does NOT fire (never
+registered as a hotkey); the other valid binding DOES fire. Any miss =
+FAIL (likely cause: step-shape probe missing in `RegisterTriggers` per
+D-16 / 04-RESEARCH.md Pattern 3, OR ValueError not folded into the
+existing `bad .=` aggregation, OR the binding was hotkey-registered
+DESPITE the bad step).
+
+---
+
 ## Diagnostic — LowLevelHooksTimeout (completeness only)
 
 30. **Optional / completeness:** on the target, open a Command Prompt and run
@@ -669,6 +849,41 @@ SC-7c (no-stuck)   [ ] PASS [ ] FAIL
 SC-7d (abs mouse)  [ ] PASS [ ] FAIL [ ] N/A (single monitor)
 SC-7e (no-regress) [ ] PASS [ ] FAIL
 Phase-3 Overall:   [ ] PASS  [ ] FAIL   Notes: ____________________________
+
+-- SC-8a: ordered exactly-once 4-step composite (ACT-01 + ACT-03 + ACT-05; SC-1 / SC-4) --
+4 artefacts arrived in order (click → type → wait → double-click)?  [ ] Y [ ] N
+  Artefact 1 (single click landed at editor coord):                  [ ] Y [ ] N
+  Artefact 2 (string "WinMouse Phase 4 SC-8a" typed):                [ ] Y [ ] N
+  Artefact 3 (≈500 ms perceptible pause before step 4):              [ ] Y [ ] N
+  Artefact 4 (double-click selected the target word):                [ ] Y [ ] N
+After sequence, physical `x` arrived as plain `x` (no stuck modifier)? [ ] Y [ ] N
+Second trigger fired the same 4-step sequence (single-flight cleared)? [ ] Y [ ] N
+
+-- SC-8b: panic during 5000 ms wait — abort ≤ 50 ms (ACT-05; SC-2 / SC-3) --
+Abort felt immediate (subjective ≤ 50 ms per D-07)?                  [ ] Y [ ] N
+  Felt note (free text):                                              ____________________
+Physical `x` arrived as plain `x` after abort?                       [ ] Y [ ] N
+Next trigger (SC-8a-bind) fired normally (single-flight cleared)?    [ ] Y [ ] N
+
+-- SC-8c: panic during 20-click tight loop — abort ≤ 25 ms (ACT-01; SC-3) --
+Abort felt between-steps immediate (subjective ≤ 25 ms per D-07)?    [ ] Y [ ] N
+  Felt note (free text):                                              ____________________
+Clicks observed before abort:                                         ______ / 20
+Physical `x` arrived as plain `x` after abort?                       [ ] Y [ ] N
+Next trigger (SC-8a-bind) fired normally (single-flight cleared)?    [ ] Y [ ] N
+
+-- SC-8d: malformed step rejected at startup (D-16; V5 input validation) --
+Startup MsgBox listed the malformed binding by name + step index + reason? [ ] Y [ ] N
+  Transcribed diagnostic line (free text):                            ____________________
+Malformed binding (Ctrl+Alt+D) did NOT fire when triggered?          [ ] Y [ ] N
+Other valid binding (SC-8a-bind) still fires?                        [ ] Y [ ] N
+
+-- OVERALL Phase 4 behavioral result (SC-8 a-d) --
+SC-8a (4-step composite)        [ ] PASS [ ] FAIL
+SC-8b (wait abort ≤ 50 ms)      [ ] PASS [ ] FAIL
+SC-8c (click-loop abort ≤ 25 ms) [ ] PASS [ ] FAIL
+SC-8d (malformed-step reject)   [ ] PASS [ ] FAIL
+Phase-4 Overall:                [ ] PASS [ ] FAIL   Notes: ____________________________
 ```
 
 ---
@@ -687,3 +902,10 @@ behavioral gate to clear. Until it is returned, Phase 3 behavioral
 verification stays **`human_needed`**. A green
 `scripts/check-foundation.sh` (incl. the new Phase-3 checks 26-30) is the
 source contract only; it is **not** the Phase-3 gate.
+
+The SAME hard-gate discipline applies to Phase 4: returning the filled SC-8 a-d
+template is what allows the Phase-4 behavioral gate to clear. Until it is
+returned, Phase 4 behavioral verification stays **`human_needed`**. A green
+`scripts/check-foundation.sh` (incl. the new Phase-4 checks 31-37) is the
+source contract only; it is **not** the Phase-4 gate (04-RESEARCH.md
+Pitfall 5).
