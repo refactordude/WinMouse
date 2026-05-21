@@ -88,6 +88,26 @@ another application is focused — with nothing to install and no admin rights.
   `.planning/phases/01-foundation/01-HUMAN-UAT.md`. PKG-02 and PKG-03 are NOT
   yet validated (static evidence complete; behavioral confirmation human_needed,
   same model as Phase 0).
+- **Phase 3 status (2026-05-21):** Input Injection delivered — `src/WinMouse.ahk`
+  Phase-3 region (5 `Inject*` primitives: `InjectKey`, `InjectChord`, `InjectText`,
+  `InjectMouseMove`, `InjectMouseButton`); `SendMode "Input"` global + per-hotkey
+  `"I1"` SendLevel/InputLevel on all 6 hook `Hotkey()` sites (sentinel-loop
+  closure via AHK-native InputLevel rather than raw `dwExtraInfo` — locked
+  decision); `State.HeldMods` + `ReleaseHeldModifiers()` for stuck-modifier
+  safety on panic; `MouseMove` primary mouse path with commented
+  `MOUSEEVENTF_VIRTUALDESK` `DllCall("SendInput",…)` fallback (operator-
+  activatable if SC-7d fails on negative-X secondary monitor). Phase-1 byte
+  freeze md5 `9268f2bf…` preserved; static gate finalized to 30 PASS, 0 RED,
+  0 FAIL (Plan 03-03 flipped the wave-deferral mechanism and proved each check
+  load-bearing via 5 off-tree negative fixtures; check 29 sanitize-then-grep
+  bug found and repaired during fixture verification). Code review: 1 Critical
+  pre-existing (`Cfg.bindings` dot-access on cJson Map — `for b in Cfg.bindings`
+  crashes startup on non-empty config; recommended fix via /gsd-code-review-fix
+  before SC-7a behavioral UAT), 6 Warnings, 5 Info. Behavioral SC-7 a-e is
+  **operator-pending** on the real target — tracked in
+  `.planning/phases/03-input-injection/03-HUMAN-UAT.md`. ACT-04 is NOT yet
+  behaviorally validated (static evidence complete; same human_needed model as
+  Phase 0/1/2/2.1).
 
 ## Constraints
 
@@ -131,4 +151,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-19 — Phase 1 + Phase 2 delivered (both human_needed operator-UAT tracked); added TRIG-05 (general-key triggers, inserted Phase 2.1) and earlier IMG-05 (Phase 5) per user scope decisions during /gsd-autonomous. Prior: 2026-05-18 after Phase 0 execution (SC-1/SC-2 pending on-target operator verification — PKG-01 not yet validated)*
+*Last updated: 2026-05-21 — Phase 3 (Input Injection) delivered: 5 `Inject*` primitives in `src/WinMouse.ahk`, per-hotkey `"I1"` sentinel loop closure, `State.HeldMods` + `ReleaseHeldModifiers`, `MouseMove` primary with commented `VIRTUALDESK` fallback; static gate finalized to 30/30 PASS; SC-7 a-e operator UAT pending (tracked, non-blocking); CR-01 critical (`Cfg.bindings` dot-access on Map) flagged for /gsd-code-review-fix before SC-7a runs. Prior: 2026-05-19 — Phase 1 + Phase 2 delivered (both human_needed operator-UAT tracked); added TRIG-05 (general-key triggers, inserted Phase 2.1) and earlier IMG-05 (Phase 5) per user scope decisions during /gsd-autonomous. Prior: 2026-05-18 after Phase 0 execution (SC-1/SC-2 pending on-target operator verification — PKG-01 not yet validated)*
