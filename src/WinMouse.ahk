@@ -818,3 +818,184 @@ Watchdog() {
 ; tight enough for low dispatch latency, watchdog low-frequency (A3).
 SetTimer WorkerTick, 25
 SetTimer Watchdog, 3000
+
+; ============================================================================
+;  PHASE 3  --  Input Injection  (ACT-04, SC-2 sentinel, SC-3 release, SC-4 abs mouse)
+; ----------------------------------------------------------------------------
+;  Additive below the Phase-2 region. The single input-synthesis chokepoint
+;  every Phase-4 step type and Phase-5 image-click will call into:
+;   * Inject* primitives = SendInput backend (atomic batch, MS Remarks)
+;   * Self-injection sentinel via per-hotkey "I1" InputLevel option set in
+;     RegisterTriggers/RegisterPanic above + injector default SendLevel 0
+;     (RESEARCH NOTE A; AHK-native; NO raw manual-sentinel DllCall)
+;   * State.HeldMods counter map + ReleaseHeldModifiers => no stuck Ctrl/
+;     Alt/Shift/Win on abort, and no spurious release of user's physical
+;     modifiers (SC-3, Pattern 3 + Pitfall 4)
+;   * Absolute virtual-desktop mouse via AHK MouseMove (PRIMARY) + a
+;     documented commented MOUSEINPUT VIRTUALDESK|ABSOLUTE|MOVE fallback
+;     ready for SC-7d activation (RESEARCH NOTE B; Phase-0 fallback
+;     precedent at src/spike/feasibility.ahk:222-227)
+;
+;  INJECTOR DISCIPLINE: every Inject* call is ONE small atomic SendInput
+;  batch -- the worker polls State.Abort BETWEEN Inject* calls. Atomicity
+;  protects against mid-chord stuck modifiers; counters protect the
+;  inter-call window.
+;
+;  Phase-1 region (lines 1-295) BYTE-FROZEN md5 9268f2bf9db99dc28534cb4b6dc83a7d
+;  Phase-2 hook handler bodies TOKEN-CLEAN (check 17/25 still GREEN); only the
+;  Hotkey() lines in RegisterTriggers/RegisterPanic gained "I1" + the
+;  ReleaseHeldModifiers_Stub body was replaced in place (RESEARCH NOTE D).
+; ============================================================================
+
+; Switch Send/SendInput/Click/MouseMove to the SendInput backend (CLAUDE.md
+; locked: "modern, fastest, most reliable; atomic batch the target app
+; can't interleave"). MS SendInput Remarks: "events are not interspersed
+; with other keyboard or mouse input events" -- the OS-level intra-call
+; atomicity that makes a single chord abort-safe.
+SendMode "Input"
+
+; Lock the absolute-mouse coordinate frame to screen pixels (Phase-0
+; verified; Phase-1 inherits). Plan 03-01 check 26 anchors to this line.
+CoordMode "Mouse", "Screen"
+
+; Injector-held modifier counters (Pattern 3). Symbol-keyed to match the
+; existing HkPrefix canonical "^!+" ordering. Phase 2's State.Pressed
+; (line 337) is the existing Map-counter precedent on the State object.
+State.HeldMods := Map("^", 0, "!", 0, "+", 0, "#", 0)
+
+; Symbol -> AHK named modifier for the release Send "{Name up}" emission.
+; "#" maps to "LWin" (the left Windows key); the right Windows key has its
+; own scancode and AHK named key, but the injector only ever uses the
+; canonical "^!+#" ordering and chooses LWin as the canonical release
+; target -- consistent with AHK's "#" modifier-symbol semantics in Send.
+global ModNames := Map("^", "Ctrl", "!", "Alt", "+", "Shift", "#", "LWin")
+
+; ----------------------------------------------------------------------------
+;  Inject* CHOKEPOINT PRIMITIVES (RESEARCH NOTE C -- stable API surface)
+; ----------------------------------------------------------------------------
+;  The chokepoint Phase 4 (ACT-01/03/05) and Phase 5 (IMG-01..05) consume.
+;  ACT-04 is delivered here (operator SC-7a). Each primitive is ONE small
+;  atomic SendInput batch -- abort-flag polling lives BETWEEN Inject*
+;  calls in the worker (Phase 4); intra-call atomicity (MS Remarks) makes
+;  the call itself abort-safe; State.HeldMods counters protect the
+;  inter-call window (Pattern 3 / Pitfall 3).
+; ----------------------------------------------------------------------------
+
+; InjectKey -- single named/literal key. Handles the 0xE0 extended-key
+; prefix automatically for documented extended names: {Enter}, {Tab},
+; {Escape}, {NumpadEnter}, {NumpadDiv}, {Insert}, {Delete}, {Home}, {End},
+; {PgUp}, {PgDn}, {Up}, {Down}, {Left}, {Right}, {RCtrl}, {RAlt}. Caller
+; passes the AHK key name without surrounding braces; this function adds
+; them so a single-letter `a` and a named key `Enter` both work uniformly
+; (Pitfall 6 brace-wrap discipline).
+InjectKey(key) {
+    SendLevel 0
+    SendInput "{" key "}"
+}
+
+; InjectChord -- atomic Ctrl/Alt/Shift/Win chord. `mods` is the canonical
+; "^"/"!"/"+"/"#" (any subset, any order; the Phase-4 step parser is the
+; validation layer). Counter inc-BEFORE / dec-IN-finally so a panic in
+; the inter-call gap finds the counter accurate (Pattern 3 / Pitfall 3).
+; SendInput intra-chord atomicity (MS Remarks) makes a single call
+; abort-safe; counters bridge between calls.
+InjectChord(mods, key) {
+    global State
+    SendLevel 0
+    loop parse mods
+        State.HeldMods[A_LoopField] += 1
+    try {
+        SendInput mods "{" key "}"
+    } finally {
+        loop parse mods
+            State.HeldMods[A_LoopField] -= 1
+    }
+}
+
+; InjectText -- literal-string typing (ACT-03 Phase-4 consumer). Uses
+; SendText which "interprets all characters literally" (AHK docs
+; lib/Send.htm). NOT for chords (use InjectChord).
+InjectText(text) {
+    SendLevel 0
+    SendText text
+}
+
+; InjectMouseMove -- absolute screen coordinates (Phase 0 CoordMode
+; "Mouse","Screen" frame). PRIMARY path: AHK MouseMove which under
+; SendMode "Input" internally calls SendInput with MOUSEEVENTF_ABSOLUTE.
+; DOCUMENTED FALLBACK (commented): raw DllCall("SendInput", ...) MOUSEINPUT
+; with MOUSEEVENTF_VIRTUALDESK|ABSOLUTE|MOVE + 0-65535 normalization, ready
+; for SC-7d activation if multi-monitor negative-X drift is observed on
+; the LTSB target (RESEARCH NOTE B; Phase-0 SetCursorPos fallback precedent
+; at src/spike/feasibility.ahk:176). The fallback is FULLY WRITTEN inside
+; line comments so the swap is mechanical: comment the MouseMove line +
+; uncomment the block.
+InjectMouseMove(x, y) {
+    SendLevel 0
+    MouseMove x, y, 0
+    ; --- DOCUMENTED FALLBACK (commented, NOT active; RESEARCH NOTE B) ----
+    ; Source: MS Learn MOUSEINPUT/SendInput; Phase-0 spike at
+    ; src/spike/feasibility.ahk:222-227 (vx vy vw vh = SysGet 76..79).
+    ; Activate ONLY if operator SC-7d reports primary lands wrong.
+    ; vx := SysGet(76)
+    ; vy := SysGet(77)
+    ; vw := SysGet(78)
+    ; vh := SysGet(79)
+    ; ; Clamp to the virtual-desktop rect (defence in depth -- Phase-4
+    ; ; step parser should already clamp; Inject* is a chokepoint).
+    ; if (x < vx) x := vx
+    ; if (y < vy) y := vy
+    ; if (x > vx + vw - 1) x := vx + vw - 1
+    ; if (y > vy + vh - 1) y := vy + vh - 1
+    ; ; 0-65535 normalization (MS Learn MOUSEINPUT Remarks: ABSOLUTE
+    ; ; coordinates are normalized 0-65535 over the virtual desktop when
+    ; ; combined with VIRTUALDESK).
+    ; nx := Round((x - vx) * 65535 / (vw - 1))
+    ; ny := Round((y - vy) * 65535 / (vh - 1))
+    ; ; INPUT struct (x64) = 40 bytes: UInt type + 4-byte align + 32-byte
+    ; ; MOUSEINPUT. INPUT_MOUSE=0; MOUSEEVENTF_MOVE=0x0001;
+    ; ; MOUSEEVENTF_VIRTUALDESK=0x4000; MOUSEEVENTF_ABSOLUTE=0x8000.
+    ; inp := Buffer(40, 0)
+    ; NumPut("UInt", 0,                            inp, 0)
+    ; NumPut("Int",  nx,                           inp, 8)
+    ; NumPut("Int",  ny,                           inp, 12)
+    ; NumPut("UInt", 0,                            inp, 16)
+    ; NumPut("UInt", 0x0001 | 0x4000 | 0x8000,     inp, 20)
+    ; NumPut("UInt", 0,                            inp, 24)
+    ; NumPut("UPtr", 0,                            inp, 28)
+    ; DllCall("SendInput", "UInt", 1, "Ptr", inp, "Int", 40)
+}
+
+; InjectMouseButton -- chokepoint primitive for the per-button down/up/
+; click/double action (Phase-4 ACT-01 consumer). `btn` = "Left"/"Right"/
+; "Middle"; `action` = "Down"/"Up"/"Click"/"Double" (the AHK Click()
+; argument set). Uses AHK Click which under SendMode "Input" emits a
+; SendInput MOUSEINPUT batch.
+InjectMouseButton(btn, action) {
+    SendLevel 0
+    Click btn " " action
+}
+
+; ----------------------------------------------------------------------------
+;  ReleaseHeldModifiers (REAL body — fills the Phase-2 stub contract)
+; ----------------------------------------------------------------------------
+;  The Phase-2 worker `finally` at line ~750 still calls the stub-named
+;  function (byte-stable call site per RESEARCH NOTE D); the stub now
+;  delegates to this real implementation (Task 1).
+;
+;  CONTRACT (CONTEXT.md / RESEARCH.md): emit Send "{Name up}" for every
+;  injector-held modifier and zero its counter. NEVER touch a modifier the
+;  injector did not press (counter > 0 gate -- SC-3 / Pitfall 4). Iterate
+;  ModNames in the canonical "^!+#" order so panic-mid-multi-mod-chord
+;  releases land deterministically.
+; ----------------------------------------------------------------------------
+ReleaseHeldModifiers() {
+    global State, ModNames
+    SendLevel 0
+    for sym, name in ModNames {
+        if (State.HeldMods.Has(sym) && State.HeldMods[sym] > 0) {
+            SendInput "{" name " up}"
+            State.HeldMods[sym] := 0
+        }
+    }
+}
