@@ -113,10 +113,12 @@ Plans:
   2. The wait/delay step waits a configurable number of milliseconds via an interruptible wait (never a blocking sleep), and the panic key remains responsive during the wait
   3. The abort signal is checked before every step and inside every wait; pressing panic during the worst-case sequence (tight click loop or long delay) stops it within acceptable latency
   4. After an aborted sequence no modifier keys are left stuck, and the single-flight gate clears so the next trigger works
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 04-01: TBD
+- [ ] 04-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-4 checks 31-37 (EXPECTED-RED via new p4_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-8 a-d (ACT-01+ACT-03+ACT-05 4-step composite + wait abort ≤50 ms + tight-click-loop abort ≤25 ms + D-16 malformed-step rejection)
+- [ ] 04-02-PLAN.md — Source: ValidateStep + ValidateClickFields helpers adjacent to ClassifyAndValidate + per-binding step-shape validation in RegisterTriggers (D-16) + DispatchStep / DispatchClick / DispatchWait / MouseBtnName dispatcher cluster (D-08 two-call click + D-11 InjectText + D-05 chunked-Sleep wait) + replace WorkerTick lines 735-744 with for-step dispatcher + D-12 pre-step abort gate (envelope D-13 byte-stable)
+- [ ] 04-03-PLAN.md — Finalize gate: flip p4red() to fail() + remove p4_red mechanism + 5 off-tree negative-test fixtures (each proves one Phase-4 check is load-bearing in its bad direction); mirrors Plan 02-03 / 02.1-03 / 03-03 finalize discipline
 
 ### Phase 5: Image-Click & Capture
 **Goal**: Deliver the product's headline QA-reliability differentiator as an isolated high-risk phase behind the stable engine — locate a user-supplied PNG and click it, or abort the sequence rather than ever click the wrong place — plus the on-screen coordinate-capture affordance that shares the same coordinate space.
@@ -161,6 +163,6 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6
 | 1. Foundation | 3/3 | Plans done — gate human_needed (operator UAT) | - |
 | 2. Hook Engine | 0/3 | Planned — 3 plans, 3 waves | - |
 | 3. Input Injection | 0/3 | Planned — 3 plans, 3 waves | - |
-| 4. Sequence Engine | 0/TBD | Not started | - |
+| 4. Sequence Engine | 0/3 | Planned — 3 plans, 3 waves | - |
 | 5. Image-Click & Capture | 0/TBD | Not started | - |
 | 6. UI | 0/TBD | Not started | - |
