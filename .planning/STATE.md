@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: "Completed 03-02-PLAN.md (Phase-3 source: AHK-native I1 sentinel + Inject* chokepoint + counter-based ReleaseHeldModifiers + commented MOUSEINPUT fallback; all 30 static checks PASS). Next: 03-03 Phase-3 finalize wave."
-last_updated: "2026-05-21T03:34:32.325Z"
+status: verifying
+stopped_at: "Completed 03-03-PLAN.md (Phase-3 finalize: every p3red->fail, p3_red mechanism removed; Rule-1 auto-fix repaired check 29 false-negative). Phase 03 complete: all 30 static checks PASS; no EXPECTED-RED remaining for any phase."
+last_updated: "2026-05-21T03:49:54.316Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 8
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 14
-  completed_plans: 13
-  percent: 93
+  completed_plans: 14
+  percent: 100
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 
 Phase: 03 (input-injection) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-05-21
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
@@ -68,6 +68,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 02.1-general-key-triggers P03 | — | 2 tasks | 1 file (check-foundation.sh finalize 21-25) |
 | Phase 03 P01 | 7 | 2 tasks | 2 files |
 | Phase 03-input-injection P02 | 15 | 2 tasks | 1 files |
+| Phase 03-input-injection P03 | 25 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -99,6 +100,9 @@ Recent decisions affecting current work:
 - [Phase 03-input-injection]: Inject* chokepoint primitives (RESEARCH NOTE C stable API surface): InjectKey/InjectChord/InjectText/InjectMouseMove/InjectMouseButton. InjectChord uses counter inc-BEFORE-Send + dec-IN-finally (Pattern 3 / Pitfall 3); InjectMouseMove uses AHK MouseMove PRIMARY + fully-written commented MOUSEINPUT VIRTUALDESK|ABSOLUTE|MOVE fallback ready for SC-7d activation (RESEARCH NOTE B).
 - [Phase 03-input-injection]: ReleaseHeldModifiers uses per-symbol counter-gated SendInput "{Name up}" loop (SC-3 / Pitfall 4); never blanket multi-up Send. ModNames["#"] = "LWin" (canonical left-Windows release target consistent with AHK Send semantics).
 - [Phase 03-input-injection]: Phase-3 banner reworded from 'NO raw dwExtraInfo DllCall' to 'NO raw manual-sentinel DllCall' (auto-fix Rule 1): check 27's prohibition regex matched the banner's own prohibition documentation. Plan 03-03 may optionally upgrade check 27 to sanitize-then-grep for consistency with check 29.
+- [Phase 03-input-injection]: Phase-3 wave-deferral FINALIZED in scripts/check-foundation.sh: every p3red() invocation flipped to fail(); p3_red counter + helper + informational PHASE 3 footer block REMOVED (not just deactivated); banner/reminder/success-echo rewritten to 'MUST-PASS as of Plan 03-03 — Phase-3 source delivered'; mirrors Plan 02-03 / 02.1-03 finalize discipline. All 30 static checks PASS; no EXPECTED-RED remaining for ANY phase.
+- [Phase 03-input-injection]: Rule-1 auto-fix to check 29 (sanitize-then-grep false negative): the Plan 03-01 sanitize blanked the 'SendInput' token before grep, so an active raw DllCall('SendInput',...) silently PASSED. Fix replaces dual sanitize with comment-strip-only (preserve string contents, strip only ; line comments) so the grep can actually match. Discovered during F5 negative-fixture verification — exactly the bug the negative-fixture exercise (Task 2) exists to refute (T-03-03-02).
+- [Phase 03-input-injection]: Five off-tree negative-test fixtures (in /tmp, never committed) confirmed each Phase-3 check load-bearing in its bad direction: F1 (drop SendMode) -> check 26 FAIL; F2 (drop one I1 on line 627) -> check 27 FAIL; F3 (revert empty stub body) -> check 30 FAIL; F4 (blanket modifier-up Send) -> check 28 FAIL; F5 (uncomment raw DllCall) -> check 29 FAIL (post Rule-1 fix). Canonical src/WinMouse.ahk and scripts/check-foundation.sh byte-stable through the entire fixture lifecycle.
 
 ### Pending Todos
 
@@ -117,6 +121,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-21T03:34:16.156Z
-Stopped at: Completed 03-02-PLAN.md (Phase-3 source: AHK-native I1 sentinel + Inject* chokepoint + counter-based ReleaseHeldModifiers + commented MOUSEINPUT fallback; all 30 static checks PASS). Next: 03-03 Phase-3 finalize wave.
+Last session: 2026-05-21T03:49:37.392Z
+Stopped at: Completed 03-03-PLAN.md (Phase-3 finalize: every p3red->fail, p3_red mechanism removed; Rule-1 auto-fix repaired check 29 false-negative). Phase 03 complete: all 30 static checks PASS; no EXPECTED-RED remaining for any phase.
 Resume file: None
