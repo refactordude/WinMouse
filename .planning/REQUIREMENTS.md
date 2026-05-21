@@ -44,11 +44,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Action Steps
 
-- [ ] **ACT-01**: Step type — mouse click (left / right / double) at a specified screen coordinate
+- [x] **ACT-01**: Step type — mouse click (left / right / double) at a specified screen coordinate
 - [ ] **ACT-02**: User can capture a click coordinate via an on-screen hotkey (point at target, press capture key → records X,Y), see the captured value, and re-capture it in place
-- [ ] **ACT-03**: Step type — type a text string
+- [x] **ACT-03**: Step type — type a text string
 - [x] **ACT-04**: Step type — press a key or key combination (e.g. Enter, Tab, Ctrl+S)
-- [ ] **ACT-05**: Step type — wait/delay for a configurable number of milliseconds, with the panic key remaining responsive during the wait
+- [x] **ACT-05**: Step type — wait/delay for a configurable number of milliseconds, with the panic key remaining responsive during the wait
 
 ### Image Click
 
@@ -114,11 +114,11 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 | STEP-02 | Phase 6 | Pending |
 | STEP-03 | Phase 6 | Pending |
 | STEP-04 | Phase 5 | Pending |
-| ACT-01 | Phase 4 | Pending |
+| ACT-01 | Phase 4 | Complete |
 | ACT-02 | Phase 5 | Pending |
-| ACT-03 | Phase 4 | Pending |
+| ACT-03 | Phase 4 | Complete |
 | ACT-04 | Phase 3 | Complete |
-| ACT-05 | Phase 4 | Pending |
+| ACT-05 | Phase 4 | Complete |
 | IMG-01 | Phase 5 | Pending |
 | IMG-02 | Phase 5 | Pending |
 | IMG-03 | Phase 5 | Pending |

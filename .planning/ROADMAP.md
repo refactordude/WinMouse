@@ -116,7 +116,7 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 04-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-4 checks 31-37 (EXPECTED-RED via new p4_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-8 a-d (ACT-01+ACT-03+ACT-05 4-step composite + wait abort ≤50 ms + tight-click-loop abort ≤25 ms + D-16 malformed-step rejection)
+- [x] 04-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-4 checks 31-37 (EXPECTED-RED via new p4_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-8 a-d (ACT-01+ACT-03+ACT-05 4-step composite + wait abort ≤50 ms + tight-click-loop abort ≤25 ms + D-16 malformed-step rejection)
 - [ ] 04-02-PLAN.md — Source: ValidateStep + ValidateClickFields helpers adjacent to ClassifyAndValidate + per-binding step-shape validation in RegisterTriggers (D-16) + DispatchStep / DispatchClick / DispatchWait / MouseBtnName dispatcher cluster (D-08 two-call click + D-11 InjectText + D-05 chunked-Sleep wait) + replace WorkerTick lines 735-744 with for-step dispatcher + D-12 pre-step abort gate (envelope D-13 byte-stable)
 - [ ] 04-03-PLAN.md — Finalize gate: flip p4red() to fail() + remove p4_red mechanism + 5 off-tree negative-test fixtures (each proves one Phase-4 check is load-bearing in its bad direction); mirrors Plan 02-03 / 02.1-03 / 03-03 finalize discipline
 

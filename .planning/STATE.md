@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: verifying
-stopped_at: Phase 4 context gathered
-last_updated: "2026-05-21T10:05:13.850Z"
+status: executing
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-05-21T11:50:46.579Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 8
   completed_phases: 5
-  total_plans: 14
-  completed_plans: 14
-  percent: 100
+  total_plans: 17
+  completed_plans: 15
+  percent: 88
 ---
 
 # Project State
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-18)
 
 **Core value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
-**Current focus:** Phase 03 — input-injection
+**Current focus:** Phase 04 — sequence-engine
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
-Status: Phase complete — ready for verification
+Phase: 04 (sequence-engine) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
 Last activity: 2026-05-21
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
@@ -70,6 +70,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 03 P01 | 7 | 2 tasks | 2 files |
 | Phase 03-input-injection P02 | 15 | 2 tasks | 1 files |
 | Phase 03-input-injection P03 | 25 | 2 tasks | 1 files |
+| Phase 04-sequence-engine P04-01 | 13min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -104,6 +105,7 @@ Recent decisions affecting current work:
 - [Phase 03-input-injection]: Phase-3 wave-deferral FINALIZED in scripts/check-foundation.sh: every p3red() invocation flipped to fail(); p3_red counter + helper + informational PHASE 3 footer block REMOVED (not just deactivated); banner/reminder/success-echo rewritten to 'MUST-PASS as of Plan 03-03 — Phase-3 source delivered'; mirrors Plan 02-03 / 02.1-03 finalize discipline. All 30 static checks PASS; no EXPECTED-RED remaining for ANY phase.
 - [Phase 03-input-injection]: Rule-1 auto-fix to check 29 (sanitize-then-grep false negative): the Plan 03-01 sanitize blanked the 'SendInput' token before grep, so an active raw DllCall('SendInput',...) silently PASSED. Fix replaces dual sanitize with comment-strip-only (preserve string contents, strip only ; line comments) so the grep can actually match. Discovered during F5 negative-fixture verification — exactly the bug the negative-fixture exercise (Task 2) exists to refute (T-03-03-02).
 - [Phase 03-input-injection]: Five off-tree negative-test fixtures (in /tmp, never committed) confirmed each Phase-3 check load-bearing in its bad direction: F1 (drop SendMode) -> check 26 FAIL; F2 (drop one I1 on line 627) -> check 27 FAIL; F3 (revert empty stub body) -> check 30 FAIL; F4 (blanket modifier-up Send) -> check 28 FAIL; F5 (uncomment raw DllCall) -> check 29 FAIL (post Rule-1 fix). Canonical src/WinMouse.ahk and scripts/check-foundation.sh byte-stable through the entire fixture lifecycle.
+- [Phase 04-sequence-engine]: Phase-4 wave-0 substrate: 7 forward-looking static checks 31-37 anchored to executable AHK tokens (D-01/05/08/11/12/13/16); NEW p4_red counter separate from fails/expected_red (does NOT enter exit-0 gate); SC-8 a-d extends docs/PHASE2-TEST-PROTOCOL.md IN PLACE per D-20 (no PHASE4-TEST-PROTOCOL.md created); checks 32 + 37 Rule-1-tightened to require Phase-4 dispatcher argument shape (step[...]) and DispatchStep( call inside WorkerTick body so all 7 are naturally RED pre-Plan-04-02 — preserves the plan's stated 7-RED verification gate
 
 ### Pending Todos
 
@@ -122,6 +124,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-21T10:05:13.829Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-sequence-engine/04-CONTEXT.md
+Last session: 2026-05-21T11:50:46.557Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: None
