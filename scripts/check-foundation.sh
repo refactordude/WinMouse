@@ -69,6 +69,15 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # p21red() invocation below is finalized to fail(); a missing/violating
 # Phase-2.1 token now increments `fails` and forces exit 1.
 
+# Phase-3 (Input Injection) check legitimately RED until the source-writing
+# wave lands (Plan 03-02 turns 26-30 green, Plan 03-03 finalizes them by
+# flipping p3red() -> fail(). Counted SEPARATELY in p3_red so it does NOT
+# regress the Phase-1/2/2.1 green exit (mirrors the historical p2_red /
+# p21_red wave-deferral mechanism Plan 02-03 / 02.1-03 finalized; same
+# discipline, new counter for the new phase).
+p3_red=0
+p3red() { printf '  RED   %s\n' "$1"; p3_red=$((p3_red + 1)); }
+
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
 echo " Substitutes for an unavailable AHK v2 linter on the Linux box."
@@ -571,6 +580,246 @@ else
     fail "25. \$MAIN absent for handler-scan/md5 (MUST-PASS as of Plan 02.1-03 — Phase-2.1 source delivered)"
 fi
 
+# ===========================================================================
+#  PHASE 3 (Input Injection) static checks 26-30 -- 03-VALIDATION.md / 03-RESEARCH.md
+# ----------------------------------------------------------------------------
+#  EXPECTED-RED until Plan 03-02 source lands (Plan 03-03 finalizes 26-30
+#  to MUST-PASS, mirroring the Plan 02-03 12-20 finalize and the Plan
+#  02.1-03 21-25 finalize). Counted in p3_red (NOT expected_red, NOT fails)
+#  so a pre-source run still exits 0 on the Phase-1/2/2.1 contract.
+#  Anchored to EXECUTABLE AHK lines, never prose (Phase 0 anchoring lesson).
+#  Locked invariants this block MUST preserve:
+#    * checks 13/15/25 BYTE-IDENTICAL (Phase-2 + Phase-1 byte-freeze stays)
+#    * NO new #Include (asserted by check 30)
+#    * build.bat byte-unchanged (asserted by check 30)
+#    * Phase-2 hook handler bodies (TriggerHandler / TriggerUpHandler /
+#      PanicHandler) token-clean -- re-run the check-17/25 awk inside the
+#      check 30 preconditions for defence in depth.
+#  RESEARCH NOTE E: check 29 distinguishes COMMENTED vs ACTIVE
+#  DllCall("SendInput",... by reusing the check-17/25 sanitize-then-grep
+#  technique (blank quoted strings, strip trailing ; line comments, then
+#  grep the SANITIZED text). A surviving token == active raw injection ==
+#  FAIL; a comment-stripped one PASSES (commented fallback is fine).
+# ===========================================================================
+echo "------------------------------------------------------------"
+echo " PHASE 3 (Input Injection) checks 26-30 -- EXPECTED-RED until"
+echo " the source-writing wave lands (Plan 03-02 emits the Phase-3"
+echo " region + the per-hotkey \"I1\" edits + the ReleaseHeldModifiers"
+echo " body; Plan 03-03 finalizes 26-30 to MUST-PASS). Static green is"
+echo " NOT the Phase-3 gate -- SC behavior is human_needed via SC-7"
+echo " in docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
+
+# --- 26. SendMode "Input" + CoordMode "Mouse","Screen" present in the
+#         Phase-3 region (the AHK-native SendInput backend lock + the
+#         Phase-0-locked absolute-mouse frame). ----------------------------
+if [ -f "$MAIN" ] \
+   && grep -qE '^[[:space:]]*SendMode[[:space:]]+"Input"' "$MAIN" \
+   && grep -qE 'CoordMode[[:space:]]+"Mouse"[[:space:]]*,[[:space:]]*"Screen"' "$MAIN"; then
+    pass "26. SendMode \"Input\" + CoordMode \"Mouse\",\"Screen\" present (SendInput backend + Phase-0-locked screen frame)"
+else
+    p3red "26. SendMode \"Input\" / CoordMode \"Mouse\",\"Screen\" missing (EXPECTED-RED until Plan 03-02; locked decision: SendInput backend, Phase-0 frame)"
+fi
+
+# --- 27. Every Hotkey() in RegisterTriggers()/RegisterPanic() carries an
+#         "I<n>" InputLevel option (>=1) so injector SendLevel 0 is ignored
+#         by the hook (RESEARCH NOTE A — per-hotkey form, NOT a global
+#         #InputLevel directive). Defence: the count of "I1"/"I2"/... option
+#         literals in the file must be at least the number of trigger/panic
+#         Hotkey() calls in those two functions. We do NOT extract function
+#         bodies here (the simpler "at least N quoted \"In\" options exist"
+#         shape is enough for Phase 3 — Plan 03-02 commits to one option per
+#         Hotkey() call). NO raw dwExtraInfo DllCall introduced. ----------
+if [ -f "$MAIN" ]; then
+    # Count quoted "I<n>" option literals on Hotkey lines (e.g. , "I1").
+    i_opt_count=$(grep -cE 'Hotkey[[:space:]].*"I[0-9]+"' "$MAIN" || true)
+    # Forbid a raw dwExtraInfo DllCall (manual sentinel — locked rejection).
+    dw_active=0
+    if grep -qE 'DllCall\([^)]*dwExtraInfo|dwExtraInfo[^_]' "$MAIN"; then
+        dw_active=1
+    fi
+    if [ "$i_opt_count" -ge 6 ] && [ "$dw_active" = 0 ]; then
+        pass "27. per-hotkey \"I<n>\" InputLevel option at >=6 Hotkey sites (4 trigger numpad-dual + 2 panic) + no raw dwExtraInfo DllCall (NOTE A; sentinel = AHK-native)"
+    else
+        p3red "27. per-hotkey \"I<n>\" missing OR raw dwExtraInfo DllCall present (EXPECTED-RED until Plan 03-02; got i_opt_count=$i_opt_count, dw_active=$dw_active; NOTE A; sentinel = AHK-native SendLevel/InputLevel)"
+    fi
+else
+    p3red "27. \$MAIN absent for \"I<n>\"/dwExtraInfo scan (EXPECTED-RED until Plan 03-02)"
+fi
+
+# --- 28. Injector-held modifier counters (State.HeldMods) + targeted
+#         Mod-up release path; NO blanket Send "{Ctrl up}{Alt up}{Shift up}"
+#         (Pattern 3 / Pitfall 4). Anchors to the EXACT executable lines
+#         Plan 03-02 commits to:
+#           State.HeldMods[A_LoopField] += 1     ; chord-down counter inc
+#           State.HeldMods[A_LoopField] -= 1     ; chord-up counter dec
+#           State.HeldMods[sym] > 0              ; release-path guard
+#         AND forbids the "blanket release" shape -- a Send/SendInput
+#         literal containing BOTH "{Ctrl up}" and "{Alt up}" in one quoted
+#         string is the unambiguous bad pattern. -------------------------
+if [ -f "$MAIN" ]; then
+    inc_ok=0; dec_ok=0; guard_ok=0; blanket_bad=0
+    grep -qE 'State\.HeldMods\[[^]]*\][[:space:]]*\+=[[:space:]]*1' "$MAIN" && inc_ok=1
+    grep -qE 'State\.HeldMods\[[^]]*\][[:space:]]*-=[[:space:]]*1' "$MAIN" && dec_ok=1
+    grep -qE 'State\.HeldMods\[[^]]*\][[:space:]]*>[[:space:]]*0' "$MAIN" && guard_ok=1
+    if grep -qE 'Send(Input)?[[:space:]]+"[^"]*\{Ctrl[[:space:]]+up\}[^"]*\{Alt[[:space:]]+up\}' "$MAIN"; then
+        blanket_bad=1
+    fi
+    if [ "$inc_ok" = 1 ] && [ "$dec_ok" = 1 ] && [ "$guard_ok" = 1 ] && [ "$blanket_bad" = 0 ]; then
+        pass "28. State.HeldMods counters set(+=1)/clear(-=1) + targeted >0 release guard; no blanket {Ctrl up}{Alt up} Send (Pattern 3 / Pitfall 4; SC-3)"
+    else
+        p3red "28. counters/release shape wrong OR blanket modifier-up Send present (EXPECTED-RED until Plan 03-02; inc=$inc_ok dec=$dec_ok guard=$guard_ok blanket_bad=$blanket_bad; SC-3)"
+    fi
+else
+    p3red "28. \$MAIN absent for HeldMods scan (EXPECTED-RED until Plan 03-02)"
+fi
+
+# --- 29. Absolute mouse: AHK MouseMove (PRIMARY) + CoordMode Screen + the
+#         raw DllCall("SendInput",… mouse fallback is COMMENTED-only
+#         (RESEARCH NOTE B). Plus: NO active raw DllCall keyboard injection
+#         anywhere (RESEARCH NOTE E sanitize-then-grep). ------------------
+#  The sanitize+grep technique mirrors check 17/25 exactly: blank every
+#  double-quoted string literal, strip the trailing AHK `;` line comment
+#  per line, then grep the SANITIZED whole file for DllCall("SendInput".
+#  A surviving match == active raw injection (FAIL, regardless of whether
+#  it would have been keyboard or mouse -- the locked decision is "raw
+#  DllCall keyboard is FORBIDDEN; raw DllCall mouse is COMMENTED ONLY").
+if [ -f "$MAIN" ]; then
+    mm_ok=0; cm_ok=0
+    grep -qE '^[[:space:]]*MouseMove[[:space:]]+' "$MAIN" && mm_ok=1
+    grep -qE 'CoordMode[[:space:]]+"Mouse"[[:space:]]*,[[:space:]]*"Screen"' "$MAIN" && cm_ok=1
+    # Sanitize the whole file the same way check 17/25 sanitize handler
+    # bodies, then grep for an ACTIVE raw SendInput DllCall.
+    sanitized=$(awk '
+        function sanitize(line) {
+            gsub(/"[^"]*"/, "\"\"", line)
+            if (match(line, /(^|[ \t])+;.*/))
+                line = substr(line, 1, RSTART - 1)
+            return line
+        }
+        { print sanitize($0) }
+    ' "$MAIN")
+    dll_active=0
+    if printf '%s\n' "$sanitized" | grep -qE 'DllCall\([[:space:]]*"SendInput"'; then
+        dll_active=1
+    fi
+    if [ "$mm_ok" = 1 ] && [ "$cm_ok" = 1 ] && [ "$dll_active" = 0 ]; then
+        pass "29. MouseMove (PRIMARY) + CoordMode \"Mouse\",\"Screen\" present; no ACTIVE DllCall(\"SendInput\",…) anywhere (sanitize-then-grep distinguishes commented fallback; NOTE B/E)"
+    else
+        p3red "29. mouse-primary missing OR active raw DllCall(\"SendInput\",…) present (EXPECTED-RED until Plan 03-02; mm=$mm_ok cm=$cm_ok dll_active=$dll_active; NOTE B/E)"
+    fi
+else
+    p3red "29. \$MAIN absent for MouseMove/DllCall sanitize-scan (EXPECTED-RED until Plan 03-02)"
+fi
+
+# --- 30. Regression: ReleaseHeldModifiers_Stub body replaced (no longer
+#         the Phase-2 empty stub); NO new #Include; build.bat byte-unchanged
+#         from HEAD; checks 13/15/25 still byte-identical-ly assert their
+#         shape; Phase-2 hook handler bodies still token-clean. -----------
+#  This check INTENTIONALLY OVERLAPS check 25's md5-freeze + token-clean
+#  guarantee as defence in depth: a Phase-3 source edit must NEVER
+#  accidentally drag a Send/Sleep/MsgBox/etc. token into a hook handler
+#  body (Pitfall 7 + the locked Phase-2 invariant). We re-extract the 3
+#  handler bodies (same sanitize+brace-walk as check 17/25) and re-assert
+#  the forbidden-token guard. The stub-body shape: the function name
+#  ReleaseHeldModifiers_Stub still exists (worker line ~750 call site
+#  byte-stable, RESEARCH NOTE D) but its body has been REPLACED -- a
+#  surviving "intentionally empty" comment in the stub body means the
+#  body was NOT replaced (FAIL).
+if [ -f "$MAIN" ]; then
+    inc_count=$(grep -cE '^[[:space:]]*#Include[[:space:]]' "$MAIN" || true)
+    # The vendored cJson #Include from Phase 1 -- the ONE permitted #Include.
+    cjson_inc=$(grep -cE '^[[:space:]]*#Include[[:space:]].*cJson\.ahk' "$MAIN" || true)
+    new_inc_ok=0
+    if [ "$inc_count" = "$cjson_inc" ] && [ "$cjson_inc" -ge 1 ]; then
+        new_inc_ok=1
+    fi
+    # Stub body: name still present, body no longer the Phase-2 empty body.
+    stub_name_ok=0; stub_body_replaced=0
+    if grep -qE '^[[:space:]]*ReleaseHeldModifiers_Stub\(\)' "$MAIN"; then
+        stub_name_ok=1
+    fi
+    # Extract the ReleaseHeldModifiers_Stub body and assert it is no longer
+    # the literal Phase-2 "intentionally empty" comment block.
+    stub_start=$(grep -nE '^[[:space:]]*ReleaseHeldModifiers_Stub\(\)[[:space:]]*\{' "$MAIN" | head -1 | cut -d: -f1 || true)
+    if [ -n "$stub_start" ]; then
+        stub_body=$(awk -v s="$stub_start" '
+            function sanitize(line) {
+                gsub(/"[^"]*"/, "\"\"", line)
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            {
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print c
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
+        # Body must contain a CALL to ReleaseHeldModifiers() (the new alias
+        # path per RESEARCH NOTE D) -- the empty Phase-2 stub had ONLY a
+        # comment, no callable token. Sanitized body strips comments, so a
+        # body that sanitizes to empty/whitespace is still the empty stub.
+        if printf '%s\n' "$stub_body" | grep -qE 'ReleaseHeldModifiers\(\)'; then
+            stub_body_replaced=1
+        fi
+    fi
+    # Re-run the check-17/25 forbidden-token awk over the 3 hook handlers
+    # (defence in depth: Phase-3 edits must not drag a forbidden token in).
+    forbidden30='Sleep|Send|MsgBox|FileRead|FileOpen|FileAppend|JSON\.|KeyWait'
+    h30_clean=1; h30_found=0
+    for fn in TriggerHandler TriggerUpHandler PanicHandler; do
+        start=$(grep -nE "^[[:space:]]*${fn}\\(" "$MAIN" | head -1 | cut -d: -f1 || true)
+        [ -n "$start" ] || continue
+        h30_found=1
+        body=$(awk -v s="$start" '
+            function sanitize(line) {
+                gsub(/"[^"]*"/, "\"\"", line)
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            {
+                if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print c
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
+        if printf '%s\n' "$body" | grep -qE "($forbidden30)"; then
+            h30_clean=0
+        fi
+    done
+    # build.bat byte-unchanged guard. We do NOT have git access in the
+    # gate; instead we assert the Phase-0/1 build.bat shape is intact
+    # (AHK_HOME + AutoHotkey64 + WinMouse.ahk + WinMouse.exe) -- check 11
+    # already asserts presence of those tokens, so we just re-confirm and
+    # additionally require NO new lines obviously added for Phase 3 (i.e.
+    # no "Phase 3" / "Inject" / "SendInput" tokens in build.bat).
+    build_clean=0
+    if [ -f "$BUILD" ] \
+       && grep -qF 'AHK_HOME' "$BUILD" \
+       && grep -qF 'AutoHotkey64' "$BUILD" \
+       && grep -qF 'WinMouse.ahk' "$BUILD" \
+       && grep -qF 'WinMouse.exe' "$BUILD" \
+       && ! grep -qiE 'Phase[[:space:]]*3|Inject|SendInput' "$BUILD"; then
+        build_clean=1
+    fi
+    if [ "$new_inc_ok" = 1 ] && [ "$stub_name_ok" = 1 ] && [ "$stub_body_replaced" = 1 ] \
+       && [ "$h30_found" = 1 ] && [ "$h30_clean" = 1 ] && [ "$build_clean" = 1 ]; then
+        pass "30. no new #Include (only cJson); ReleaseHeldModifiers_Stub name preserved + body replaced (calls ReleaseHeldModifiers); 3 hook handlers still token-clean; build.bat shape unchanged (no Phase-3 tokens) — Phase-1 md5 freeze enforced by check 25"
+    else
+        p3red "30. regression-guard failed (EXPECTED-RED until Plan 03-02; new_inc_ok=$new_inc_ok stub_name_ok=$stub_name_ok stub_body_replaced=$stub_body_replaced h30_found=$h30_found h30_clean=$h30_clean build_clean=$build_clean; NOTE D)"
+    fi
+else
+    p3red "30. \$MAIN absent for regression-guard scan (EXPECTED-RED until Plan 03-02)"
+fi
+
 echo "------------------------------------------------------------"
 echo "Reminder: static green != on-target proof. Phase-1"
 echo "SC-1/SC-3/SC-4/SC-5 remain human_needed until the operator"
@@ -604,14 +853,25 @@ if [ "$expected_red" -gt 0 ]; then
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
     echo "as of Plan 01-03/02-03/02.1-03; treating this as a hard failure."
 fi
+if [ "$p3_red" -gt 0 ]; then
+    echo "PHASE 3: $p3_red check(s) EXPECTED-RED (Phase-3 source not yet"
+    echo "written; Plan 03-02 turns 26-30 green; Plan 03-03 finalizes them"
+    echo "by flipping p3red() -> fail(), mirroring the Plan 02-03 12-20 and"
+    echo "Plan 02.1-03 21-25 finalize discipline). This is NOT a failure --"
+    echo "p3_red does NOT enter the exit-0 gate (the gate stays"
+    echo "[ fails -eq 0 ] && [ expected_red -eq 0 ])."
+fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
-    echo "RESULT: ALL static checks 1-25 PASS (Phase-1 + Phase-2 +"
-    echo "Phase-2.1 static contract met); there are NO EXPECTED-RED"
-    echo "checks remaining for ANY phase (the Phase-2.1 wave-deferral is"
-    echo "finalized by Plan 02.1-03, mirroring the Phase-1 8-9 / Phase-2"
-    echo "12-20 finalize); behavioral SCs stay human_needed -- NOT the"
-    echo "gate. The Phase-2.1 behavioral gate is SC-6 in the operator"
-    echo "protocol (docs/PHASE2-TEST-PROTOCOL.md, TRIG-05)."
+    echo "RESULT: ALL static checks 1-25 PASS (Phase-3 26-30 may be"
+    echo "EXPECTED-RED via p3_red until Plan 03-02 lands) (Phase-1 +"
+    echo "Phase-2 + Phase-2.1 static contract met); there are NO"
+    echo "EXPECTED-RED checks remaining for the finalized phases (the"
+    echo "Phase-2.1 wave-deferral is finalized by Plan 02.1-03,"
+    echo "mirroring the Phase-1 8-9 / Phase-2 12-20 finalize);"
+    echo "behavioral SCs stay human_needed -- NOT the gate. The"
+    echo "Phase-2.1 behavioral gate is SC-6 in the operator protocol"
+    echo "(docs/PHASE2-TEST-PROTOCOL.md, TRIG-05); the Phase-3"
+    echo "behavioral gate is SC-7 a-e in the same protocol."
     exit 0
 else
     total=$((fails + expected_red))
