@@ -101,7 +101,7 @@ Plans:
 
 Plans:
 - [x] 03-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-3 checks 26-30 (EXPECTED-RED via new p3_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-7 a-e (ACT-04 chord delivery + sentinel-loop closure + no-stuck-modifier + multi-monitor absolute mouse + SC-1..SC-6 non-regression)
-- [ ] 03-02-PLAN.md — Source: surgical Phase-2 edits (per-hotkey "I1" InputLevel option on every RegisterTriggers/RegisterPanic Hotkey + ReleaseHeldModifiers_Stub body replaced in place per RESEARCH NOTE D) + new Phase-3 region below Watchdog (SendMode "Input", CoordMode, State.HeldMods/ModNames, Inject* chokepoint primitives, ReleaseHeldModifiers, commented MOUSEINPUT VIRTUALDESK fallback per RESEARCH NOTE B)
+- [x] 03-02-PLAN.md — Source: surgical Phase-2 edits (per-hotkey "I1" InputLevel option on every RegisterTriggers/RegisterPanic Hotkey + ReleaseHeldModifiers_Stub body replaced in place per RESEARCH NOTE D) + new Phase-3 region below Watchdog (SendMode "Input", CoordMode, State.HeldMods/ModNames, Inject* chokepoint primitives, ReleaseHeldModifiers, commented MOUSEINPUT VIRTUALDESK fallback per RESEARCH NOTE B)
 - [ ] 03-03-PLAN.md — Finalize gate: flip p3red() to fail() + remove p3_red mechanism + 5 off-tree negative-test fixtures (each proves one check is load-bearing); mirrors Plan 02-03 / 02.1-03 finalize discipline
 
 ### Phase 4: Sequence Engine

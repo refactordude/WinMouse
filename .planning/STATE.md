@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Completed 03-01-PLAN.md (Phase-3 Wave-0 validation substrate; checks 26-30 EXPECTED-RED via p3_red; SC-7 a-e in PHASE2-TEST-PROTOCOL.md). Next: 03-02 Phase-3 source-writing wave."
-last_updated: "2026-05-21T03:24:34.983Z"
+stopped_at: "Completed 03-02-PLAN.md (Phase-3 source: AHK-native I1 sentinel + Inject* chokepoint + counter-based ReleaseHeldModifiers + commented MOUSEINPUT fallback; all 30 static checks PASS). Next: 03-03 Phase-3 finalize wave."
+last_updated: "2026-05-21T03:34:32.325Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 14
-  completed_plans: 12
-  percent: 86
+  completed_plans: 13
+  percent: 93
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 ## Current Position
 
 Phase: 03 (input-injection) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-05-21
 
@@ -67,6 +67,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 02.1-general-key-triggers P02 | — | 2 tasks | 1 file (src/WinMouse.ahk: HkPrefix+ClassifyAndValidate) |
 | Phase 02.1-general-key-triggers P03 | — | 2 tasks | 1 file (check-foundation.sh finalize 21-25) |
 | Phase 03 P01 | 7 | 2 tasks | 2 files |
+| Phase 03-input-injection P02 | 15 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,11 @@ Recent decisions affecting current work:
 - [Phase 03]: Phase-3 RED is INFORMATIONAL via separate p3_red counter; exit-0 gate ([ fails -eq 0 ] && [ expected_red -eq 0 ]) is byte-unchanged. Mirrors Plan 02-01 p2_red / Plan 02.1-01 p21_red precedent.
 - [Phase 03]: SC-7 a-e extends docs/PHASE2-TEST-PROTOCOL.md IN PLACE; no PHASE3-TEST-PROTOCOL.md created (locked decision). SC-1..SC-6 prose byte-stable (diff confirms).
 - [Phase 03]: Check 29 reuses check 17/25 sanitize+grep awk verbatim to distinguish commented vs ACTIVE DllCall("SendInput",...); commented mouse fallback OK, active raw keyboard injection FORBIDDEN (RESEARCH NOTE E).
+- [Phase 03-input-injection]: AHK-native sentinel via per-hotkey "I1" InputLevel option on all 6 Hotkey() sites (4 trigger numpad-dual + 2 panic) + injector default SendLevel 0; NO raw DllCall-based manual sentinel. Locked Pattern 2 / RESEARCH NOTE A.
+- [Phase 03-input-injection]: ReleaseHeldModifiers_Stub() NAME preserved (RESEARCH NOTE D); body replaced in place to delegate to ReleaseHeldModifiers() in the Phase-3 region. Worker finally call site at line 750 byte-stable.
+- [Phase 03-input-injection]: Inject* chokepoint primitives (RESEARCH NOTE C stable API surface): InjectKey/InjectChord/InjectText/InjectMouseMove/InjectMouseButton. InjectChord uses counter inc-BEFORE-Send + dec-IN-finally (Pattern 3 / Pitfall 3); InjectMouseMove uses AHK MouseMove PRIMARY + fully-written commented MOUSEINPUT VIRTUALDESK|ABSOLUTE|MOVE fallback ready for SC-7d activation (RESEARCH NOTE B).
+- [Phase 03-input-injection]: ReleaseHeldModifiers uses per-symbol counter-gated SendInput "{Name up}" loop (SC-3 / Pitfall 4); never blanket multi-up Send. ModNames["#"] = "LWin" (canonical left-Windows release target consistent with AHK Send semantics).
+- [Phase 03-input-injection]: Phase-3 banner reworded from 'NO raw dwExtraInfo DllCall' to 'NO raw manual-sentinel DllCall' (auto-fix Rule 1): check 27's prohibition regex matched the banner's own prohibition documentation. Plan 03-03 may optionally upgrade check 27 to sanitize-then-grep for consistency with check 29.
 
 ### Pending Todos
 
@@ -111,6 +117,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-21T03:24:23.276Z
-Stopped at: Completed 03-01-PLAN.md (Phase-3 Wave-0 validation substrate; checks 26-30 EXPECTED-RED via p3_red; SC-7 a-e in PHASE2-TEST-PROTOCOL.md). Next: 03-02 Phase-3 source-writing wave.
+Last session: 2026-05-21T03:34:16.156Z
+Stopped at: Completed 03-02-PLAN.md (Phase-3 source: AHK-native I1 sentinel + Inject* chokepoint + counter-based ReleaseHeldModifiers + commented MOUSEINPUT fallback; all 30 static checks PASS). Next: 03-03 Phase-3 finalize wave.
 Resume file: None
