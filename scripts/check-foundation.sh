@@ -69,14 +69,16 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # p21red() invocation below is finalized to fail(); a missing/violating
 # Phase-2.1 token now increments `fails` and forces exit 1.
 
-# Phase-3 (Input Injection) check legitimately RED until the source-writing
-# wave lands (Plan 03-02 turns 26-30 green, Plan 03-03 finalizes them by
-# flipping p3red() -> fail(). Counted SEPARATELY in p3_red so it does NOT
-# regress the Phase-1/2/2.1 green exit (mirrors the historical p2_red /
-# p21_red wave-deferral mechanism Plan 02-03 / 02.1-03 finalized; same
-# discipline, new counter for the new phase).
-p3_red=0
-p3red() { printf '  RED   %s\n' "$1"; p3_red=$((p3_red + 1)); }
+# NOTE: as of Plan 03-03 (the LAST Phase-3 wave) the Phase-3 wave-deferral
+# is OVER -- the p3red()/p3_red EXPECTED-RED mechanism that Plan 03-01
+# introduced is now REMOVED, and checks 26-30 (the SendMode / per-hotkey
+# InputLevel / HeldMods / MouseMove-primary / no-raw-DllCall-keyboard
+# contract) are ordinary MANDATORY checks counted in `fails` (mirrors
+# Plan 01-03 finalizing 8-9, Plan 02-03 finalizing 12-20, and Plan
+# 02.1-03 finalizing 21-25 to MUST-PASS). The Phase-3 source landed in
+# Plan 03-02, so every p3red() invocation in this file has been
+# finalized to fail(); a missing/violating Phase-3 token now increments
+# `fails` and forces exit 1.
 
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
@@ -86,10 +88,15 @@ echo " (human_needed) -- docs/PHASE1-TEST-PROTOCOL.md."
 echo " As of Plan 01-03 (last Phase-1 wave) ALL checks 1-11 MUST"
 echo " PASS; as of Plan 02-03 ALL checks 12-20 MUST PASS too;"
 echo " as of Plan 02.1-03 (the LAST Phase-2.1 wave) ALL checks"
-echo " 21-25 MUST PASS too -- there are NO EXPECTED-RED checks"
-echo " remaining for ANY phase (the Phase-2.1 wave-deferral is"
-echo " finalized, mirroring the Phase-1 8-9 and Phase-2 12-20"
-echo " finalize). SC-6 (general-key) behavior stays human_needed."
+echo " 21-25 MUST PASS too."
+echo " As of Plan 03-03 (the LAST Phase-3 wave) ALL checks 26-30"
+echo " MUST PASS too -- the Phase-3 wave-deferral is finalized (the"
+echo " p3_red mechanism Plan 03-01 introduced is REMOVED), mirroring"
+echo " the Plan 01-03 8-9 / Plan 02-03 12-20 / Plan 02.1-03 21-25"
+echo " finalize. There are NO EXPECTED-RED checks remaining for ANY"
+echo " phase. SC-6 (general-key) behavior stays human_needed; SC-7"
+echo " (Phase-3 ACT-04 + SC-2/3/4) behavior stays human_needed via"
+echo " the SC-7 section in docs/PHASE2-TEST-PROTOCOL.md."
 echo "============================================================"
 
 # --- 1. cJson vendored single-file (this plan, Wave 0) ----------------------
@@ -583,11 +590,22 @@ fi
 # ===========================================================================
 #  PHASE 3 (Input Injection) static checks 26-30 -- 03-VALIDATION.md / 03-RESEARCH.md
 # ----------------------------------------------------------------------------
-#  EXPECTED-RED until Plan 03-02 source lands (Plan 03-03 finalizes 26-30
-#  to MUST-PASS, mirroring the Plan 02-03 12-20 finalize and the Plan
-#  02.1-03 21-25 finalize). Counted in p3_red (NOT expected_red, NOT fails)
-#  so a pre-source run still exits 0 on the Phase-1/2/2.1 contract.
-#  Anchored to EXECUTABLE AHK lines, never prose (Phase 0 anchoring lesson).
+#  MUST-PASS as of Plan 03-03 (the LAST Phase-3 wave). The wave-deferral
+#  is FINALIZED -- Plan 03-02 landed the Phase-3 source (SendMode "Input",
+#  per-hotkey "I1" InputLevel on every RegisterTriggers/RegisterPanic
+#  Hotkey() call, State.HeldMods + ReleaseHeldModifiers, MouseMove primary
+#  + commented MOUSEINPUT VIRTUALDESK fallback), Plan 03-03 flipped the
+#  whole 26-30 set from p3red() to fail() and REMOVED the p3_red
+#  mechanism, mirroring the Plan 01-03 / 02-03 / 02.1-03 finalize
+#  discipline. Counted in `fails` -- any missing/violating token forces
+#  exit 1. Anchored to EXECUTABLE AHK lines, never prose (Phase 0
+#  anchoring lesson).
+#
+#  Static green is NOT the Phase-3 gate -- the four Phase-3 SCs
+#  (ACT-04 chord delivery, sentinel-loop closure, no-stuck-modifier-on-
+#  abort, absolute virtual-desktop mouse) stay `human_needed` via the
+#  SC-7 a-e section in docs/PHASE2-TEST-PROTOCOL.md (extended in place).
+#
 #  Locked invariants this block MUST preserve:
 #    * checks 13/15/25 BYTE-IDENTICAL (Phase-2 + Phase-1 byte-freeze stays)
 #    * NO new #Include (asserted by check 30)
@@ -595,6 +613,7 @@ fi
 #    * Phase-2 hook handler bodies (TriggerHandler / TriggerUpHandler /
 #      PanicHandler) token-clean -- re-run the check-17/25 awk inside the
 #      check 30 preconditions for defence in depth.
+#
 #  RESEARCH NOTE E: check 29 distinguishes COMMENTED vs ACTIVE
 #  DllCall("SendInput",... by reusing the check-17/25 sanitize-then-grep
 #  technique (blank quoted strings, strip trailing ; line comments, then
@@ -602,12 +621,12 @@ fi
 #  FAIL; a comment-stripped one PASSES (commented fallback is fine).
 # ===========================================================================
 echo "------------------------------------------------------------"
-echo " PHASE 3 (Input Injection) checks 26-30 -- EXPECTED-RED until"
-echo " the source-writing wave lands (Plan 03-02 emits the Phase-3"
-echo " region + the per-hotkey \"I1\" edits + the ReleaseHeldModifiers"
-echo " body; Plan 03-03 finalizes 26-30 to MUST-PASS). Static green is"
-echo " NOT the Phase-3 gate -- SC behavior is human_needed via SC-7"
-echo " in docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
+echo " PHASE 3 (Input Injection) checks 26-30 -- MUST-PASS as of Plan"
+echo " 03-03 (the LAST Phase-3 wave; Phase-3 source delivered by Plan"
+echo " 03-02). The Phase-3 wave-deferral is FINALIZED -- a missing/"
+echo " violating token forces exit 1. Static green is NOT the Phase-3"
+echo " gate -- SC-7 behavior is human_needed via the SC-7 section in"
+echo " docs/PHASE2-TEST-PROTOCOL.md (ACT-04 + SC-2/3/4)."
 
 # --- 26. SendMode "Input" + CoordMode "Mouse","Screen" present in the
 #         Phase-3 region (the AHK-native SendInput backend lock + the
@@ -617,7 +636,7 @@ if [ -f "$MAIN" ] \
    && grep -qE 'CoordMode[[:space:]]+"Mouse"[[:space:]]*,[[:space:]]*"Screen"' "$MAIN"; then
     pass "26. SendMode \"Input\" + CoordMode \"Mouse\",\"Screen\" present (SendInput backend + Phase-0-locked screen frame)"
 else
-    p3red "26. SendMode \"Input\" / CoordMode \"Mouse\",\"Screen\" missing (EXPECTED-RED until Plan 03-02; locked decision: SendInput backend, Phase-0 frame)"
+    fail "26. SendMode \"Input\" / CoordMode \"Mouse\",\"Screen\" missing (MUST-PASS as of Plan 03-03 — Phase-3 source delivered; locked decision: SendInput backend, Phase-0 frame)"
 fi
 
 # --- 27. Every Hotkey() in RegisterTriggers()/RegisterPanic() carries an
@@ -640,10 +659,10 @@ if [ -f "$MAIN" ]; then
     if [ "$i_opt_count" -ge 6 ] && [ "$dw_active" = 0 ]; then
         pass "27. per-hotkey \"I<n>\" InputLevel option at >=6 Hotkey sites (4 trigger numpad-dual + 2 panic) + no raw dwExtraInfo DllCall (NOTE A; sentinel = AHK-native)"
     else
-        p3red "27. per-hotkey \"I<n>\" missing OR raw dwExtraInfo DllCall present (EXPECTED-RED until Plan 03-02; got i_opt_count=$i_opt_count, dw_active=$dw_active; NOTE A; sentinel = AHK-native SendLevel/InputLevel)"
+        fail "27. per-hotkey \"I<n>\" missing OR raw dwExtraInfo DllCall present (MUST-PASS as of Plan 03-03 — Phase-3 source delivered; got i_opt_count=$i_opt_count, dw_active=$dw_active; NOTE A; sentinel = AHK-native SendLevel/InputLevel)"
     fi
 else
-    p3red "27. \$MAIN absent for \"I<n>\"/dwExtraInfo scan (EXPECTED-RED until Plan 03-02)"
+    fail "27. \$MAIN absent for \"I<n>\"/dwExtraInfo scan (MUST-PASS as of Plan 03-03 — Phase-3 source delivered)"
 fi
 
 # --- 28. Injector-held modifier counters (State.HeldMods) + targeted
@@ -667,10 +686,10 @@ if [ -f "$MAIN" ]; then
     if [ "$inc_ok" = 1 ] && [ "$dec_ok" = 1 ] && [ "$guard_ok" = 1 ] && [ "$blanket_bad" = 0 ]; then
         pass "28. State.HeldMods counters set(+=1)/clear(-=1) + targeted >0 release guard; no blanket {Ctrl up}{Alt up} Send (Pattern 3 / Pitfall 4; SC-3)"
     else
-        p3red "28. counters/release shape wrong OR blanket modifier-up Send present (EXPECTED-RED until Plan 03-02; inc=$inc_ok dec=$dec_ok guard=$guard_ok blanket_bad=$blanket_bad; SC-3)"
+        fail "28. counters/release shape wrong OR blanket modifier-up Send present (MUST-PASS as of Plan 03-03 — Phase-3 source delivered; inc=$inc_ok dec=$dec_ok guard=$guard_ok blanket_bad=$blanket_bad; SC-3)"
     fi
 else
-    p3red "28. \$MAIN absent for HeldMods scan (EXPECTED-RED until Plan 03-02)"
+    fail "28. \$MAIN absent for HeldMods scan (MUST-PASS as of Plan 03-03 — Phase-3 source delivered)"
 fi
 
 # --- 29. Absolute mouse: AHK MouseMove (PRIMARY) + CoordMode Screen + the
@@ -705,10 +724,10 @@ if [ -f "$MAIN" ]; then
     if [ "$mm_ok" = 1 ] && [ "$cm_ok" = 1 ] && [ "$dll_active" = 0 ]; then
         pass "29. MouseMove (PRIMARY) + CoordMode \"Mouse\",\"Screen\" present; no ACTIVE DllCall(\"SendInput\",…) anywhere (sanitize-then-grep distinguishes commented fallback; NOTE B/E)"
     else
-        p3red "29. mouse-primary missing OR active raw DllCall(\"SendInput\",…) present (EXPECTED-RED until Plan 03-02; mm=$mm_ok cm=$cm_ok dll_active=$dll_active; NOTE B/E)"
+        fail "29. mouse-primary missing OR active raw DllCall(\"SendInput\",…) present (MUST-PASS as of Plan 03-03 — Phase-3 source delivered; mm=$mm_ok cm=$cm_ok dll_active=$dll_active; NOTE B/E)"
     fi
 else
-    p3red "29. \$MAIN absent for MouseMove/DllCall sanitize-scan (EXPECTED-RED until Plan 03-02)"
+    fail "29. \$MAIN absent for MouseMove/DllCall sanitize-scan (MUST-PASS as of Plan 03-03 — Phase-3 source delivered)"
 fi
 
 # --- 30. Regression: ReleaseHeldModifiers_Stub body replaced (no longer
@@ -814,10 +833,10 @@ if [ -f "$MAIN" ]; then
        && [ "$h30_found" = 1 ] && [ "$h30_clean" = 1 ] && [ "$build_clean" = 1 ]; then
         pass "30. no new #Include (only cJson); ReleaseHeldModifiers_Stub name preserved + body replaced (calls ReleaseHeldModifiers); 3 hook handlers still token-clean; build.bat shape unchanged (no Phase-3 tokens) — Phase-1 md5 freeze enforced by check 25"
     else
-        p3red "30. regression-guard failed (EXPECTED-RED until Plan 03-02; new_inc_ok=$new_inc_ok stub_name_ok=$stub_name_ok stub_body_replaced=$stub_body_replaced h30_found=$h30_found h30_clean=$h30_clean build_clean=$build_clean; NOTE D)"
+        fail "30. regression-guard failed (MUST-PASS as of Plan 03-03 — Phase-3 source delivered; new_inc_ok=$new_inc_ok stub_name_ok=$stub_name_ok stub_body_replaced=$stub_body_replaced h30_found=$h30_found h30_clean=$h30_clean build_clean=$build_clean; NOTE D)"
     fi
 else
-    p3red "30. \$MAIN absent for regression-guard scan (EXPECTED-RED until Plan 03-02)"
+    fail "30. \$MAIN absent for regression-guard scan (MUST-PASS as of Plan 03-03 — Phase-3 source delivered)"
 fi
 
 echo "------------------------------------------------------------"
@@ -840,43 +859,41 @@ echo "all checks 21-25 MUST PASS too -- there are NO EXPECTED-RED"
 echo "checks remaining for ANY phase (the Phase-2.1 wave-deferral"
 echo "is finalized, mirroring the Phase-1 atomic-save 8-9 and the"
 echo "Phase-2 12-20 finalize)."
-# As of Plan 01-03 / 02-03 / 02.1-03 nothing is legitimately deferred for
-# Phase 0/1/2/2.1: any remaining `expected_red` RED is a genuinely-missing
-# artifact (src/WinMouse.ahk / build.bat absent) and is a HARD failure;
-# every Phase-2 AND Phase-2.1 violation increments `fails`. The Phase-2.1
-# `p21red`/`p21_red` deferral counter + the `p21_delivered` Plan-02.1-02
-# delivery sentinel that Plan 02.1-01 RE-INTRODUCED are now REMOVED (Plan
-# 02.1-03 finalize) -- checks 21-25 are ordinary mandatory checks counted
-# in `fails`, exactly like checks 12-20.
+echo "As of Plan 03-03 (the LAST Phase-3 wave) all checks 26-30"
+echo "MUST PASS too -- the Phase-3 wave-deferral (p3_red, introduced"
+echo "by Plan 03-01) is REMOVED. SC-7 a-e (Phase-3 ACT-04 + SC-2/3/4)"
+echo "behavior stays human_needed via the SC-7 section in"
+echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
+# As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 nothing is legitimately
+# deferred for Phase 0/1/2/2.1/3: any remaining `expected_red` RED is a
+# genuinely-missing artifact (src/WinMouse.ahk / build.bat absent) and is
+# a HARD failure; every Phase-2, Phase-2.1, AND Phase-3 violation
+# increments `fails`. The Phase-2.1 `p21red`/`p21_red` deferral counter +
+# the `p21_delivered` Plan-02.1-02 delivery sentinel that Plan 02.1-01
+# RE-INTRODUCED are now REMOVED (Plan 02.1-03 finalize); the Phase-3
+# `p3red`/`p3_red` deferral counter Plan 03-01 introduced is now REMOVED
+# (Plan 03-03 finalize) -- checks 21-25 AND checks 26-30 are ordinary
+# mandatory checks counted in `fails`, exactly like checks 12-20.
 if [ "$expected_red" -gt 0 ]; then
     echo "ERROR: $expected_red check(s) RED -- a required artifact is"
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
-    echo "as of Plan 01-03/02-03/02.1-03; treating this as a hard failure."
-fi
-if [ "$p3_red" -gt 0 ]; then
-    echo "PHASE 3: $p3_red check(s) EXPECTED-RED (Phase-3 source not yet"
-    echo "written; Plan 03-02 turns 26-30 green; Plan 03-03 finalizes them"
-    echo "by flipping p3red() -> fail(), mirroring the Plan 02-03 12-20 and"
-    echo "Plan 02.1-03 21-25 finalize discipline). This is NOT a failure --"
-    echo "p3_red does NOT enter the exit-0 gate (the gate stays"
-    echo "[ fails -eq 0 ] && [ expected_red -eq 0 ])."
+    echo "as of Plan 01-03/02-03/02.1-03/03-03; treating this as a hard failure."
 fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
-    echo "RESULT: ALL static checks 1-25 PASS (Phase-3 26-30 may be"
-    echo "EXPECTED-RED via p3_red until Plan 03-02 lands) (Phase-1 +"
-    echo "Phase-2 + Phase-2.1 static contract met); there are NO"
-    echo "EXPECTED-RED checks remaining for the finalized phases (the"
-    echo "Phase-2.1 wave-deferral is finalized by Plan 02.1-03,"
-    echo "mirroring the Phase-1 8-9 / Phase-2 12-20 finalize);"
+    echo "RESULT: ALL static checks 1-30 PASS (Phase-1 + Phase-2 +"
+    echo "Phase-2.1 + Phase-3 static contract met); there are NO"
+    echo "EXPECTED-RED checks remaining for ANY phase (the Phase-3"
+    echo "wave-deferral is finalized by Plan 03-03, mirroring the"
+    echo "Phase-1 8-9 / Phase-2 12-20 / Phase-2.1 21-25 finalize);"
     echo "behavioral SCs stay human_needed -- NOT the gate. The"
-    echo "Phase-2.1 behavioral gate is SC-6 in the operator protocol"
-    echo "(docs/PHASE2-TEST-PROTOCOL.md, TRIG-05); the Phase-3"
-    echo "behavioral gate is SC-7 a-e in the same protocol."
+    echo "Phase-2.1 behavioral gate is SC-6 (TRIG-05) and the Phase-3"
+    echo "behavioral gate is SC-7 a-e (ACT-04 + SC-2/3/4) in"
+    echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
     exit 0
 else
     total=$((fails + expected_red))
     echo "RESULT: $total check(s) FAILED (fails=$fails, missing-artifact=$expected_red)."
-    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03 -- every"
+    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03/03-03 -- every"
     echo "failure above is a genuine contract violation that must be fixed."
     exit 1
 fi
