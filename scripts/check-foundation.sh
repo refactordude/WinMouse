@@ -80,16 +80,17 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # finalized to fail(); a missing/violating Phase-3 token now increments
 # `fails` and forces exit 1.
 
-# Phase-4 (Sequence Engine) check legitimately RED until the source-writing
-# wave lands (Plan 04-02 turns 31-37 green, Plan 04-03 finalizes them by
-# flipping p4red() -> fail() AND REMOVING the p4_red mechanism, exactly like
-# Plan 03-03 removed p3_red / Plan 02.1-03 removed p21_red / Plan 02-03
-# removed p2_red). Counted SEPARATELY in p4_red so it does NOT regress the
-# Phase-1/2/2.1/3 green exit (mirrors the historical p2_red / p21_red /
-# p3_red wave-deferral mechanism; same discipline, new counter for the new
-# phase).
-p4_red=0
-p4red() { printf '  RED   %s\n' "$1"; p4_red=$((p4_red + 1)); }
+# NOTE: as of Plan 04-03 (the LAST Phase-4 wave) the Phase-4 wave-deferral
+# is OVER -- the p4red()/p4_red EXPECTED-RED mechanism that Plan 04-01
+# introduced is now REMOVED, and checks 31-37 (the DispatchStep / D-08
+# two-call click / D-11 InjectText type-branch / D-05 chunked-wait /
+# D-12 pre-step abort gate / D-16 ValidateStep / D-13 WorkerTick envelope
+# contract) are ordinary MANDATORY checks counted in `fails` (mirrors
+# Plan 01-03 finalizing 8-9, Plan 02-03 finalizing 12-20, Plan 02.1-03
+# finalizing 21-25, and Plan 03-03 finalizing 26-30 to MUST-PASS). The
+# Phase-4 source landed in Plan 04-02, so every p4red() invocation in
+# this file has been finalized to fail(); a missing/violating Phase-4
+# token now increments `fails` and forces exit 1.
 
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
@@ -108,16 +109,15 @@ echo " finalize. There are NO EXPECTED-RED checks remaining for ANY"
 echo " phase. SC-6 (general-key) behavior stays human_needed; SC-7"
 echo " (Phase-3 ACT-04 + SC-2/3/4) behavior stays human_needed via"
 echo " the SC-7 section in docs/PHASE2-TEST-PROTOCOL.md."
-echo " WAVE 0 Phase-4 substrate: Plan 04-01 introduces checks 31-37 as"
-echo " EXPECTED-RED via a NEW p4_red counter (mirrors the historical"
-echo " p2_red / p21_red / p3_red wave-deferral mechanism Plan 02-03 /"
-echo " 02.1-03 / 03-03 finalized). p4_red does NOT enter the exit-0 gate"
-echo " ([ fails -eq 0 ] && [ expected_red -eq 0 ]). Plan 04-02 turns"
-echo " 31-37 green by landing the Phase-4 dispatcher + ValidateStep;"
-echo " Plan 04-03 finalizes them to MUST-PASS and REMOVES the p4_red"
-echo " mechanism (no remaining wave-deferral for ANY phase). SC-8 a-d"
-echo " (ACT-01 + ACT-03 + ACT-05 + D-16 malformed-step rejection)"
-echo " behavior stays human_needed via docs/PHASE2-TEST-PROTOCOL.md."
+echo " As of Plan 04-03 (the LAST Phase-4 wave) ALL checks 31-37"
+echo " MUST PASS too -- the Phase-4 wave-deferral is finalized (the"
+echo " p4_red mechanism Plan 04-01 introduced is REMOVED), mirroring"
+echo " the Plan 01-03 8-9 / Plan 02-03 12-20 / Plan 02.1-03 21-25 /"
+echo " Plan 03-03 26-30 finalize. There are NO EXPECTED-RED checks"
+echo " remaining for ANY phase. SC-8 a-d (ACT-01 + ACT-03 + ACT-05 +"
+echo " D-16 malformed-step rejection) behavior stays human_needed via"
+echo " the SC-8 section in docs/PHASE2-TEST-PROTOCOL.md (extended in"
+echo " place)."
 echo "============================================================"
 
 # --- 1. cJson vendored single-file (this plan, Wave 0) ----------------------
@@ -876,11 +876,21 @@ fi
 # ===========================================================================
 #  PHASE 4 (Sequence Engine) static checks 31-37 -- 04-VALIDATION.md / 04-RESEARCH.md
 # ----------------------------------------------------------------------------
-#  EXPECTED-RED until Plan 04-02 source lands (Plan 04-03 finalizes 31-37
-#  to MUST-PASS, mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 /
-#  Plan 03-03 26-30 finalize). Counted in p4_red (NOT expected_red, NOT
-#  fails) so a pre-source run still exits 0 on the Phase-1/2/2.1/3 contract.
-#  Anchored to EXECUTABLE AHK lines, never prose (Phase 0 anchoring lesson).
+#  MUST-PASS as of Plan 04-03 (the LAST Phase-4 wave). The wave-deferral
+#  is FINALIZED -- Plan 04-02 landed the Phase-4 source (DispatchStep +
+#  DispatchClick + DispatchWait + MouseBtnName + ValidateStep + the
+#  WorkerTick for-step dispatcher with the D-12 pre-step abort gate),
+#  Plan 04-03 flipped the whole 31-37 set from p4red() to fail() and
+#  REMOVED the p4_red mechanism, mirroring the Plan 01-03 / 02-03 /
+#  02.1-03 / 03-03 finalize discipline. Counted in `fails` -- any
+#  missing/violating token forces exit 1. Anchored to EXECUTABLE AHK
+#  lines, never prose (Phase 0 anchoring lesson).
+#
+#  Static green is NOT the Phase-4 gate -- the four Phase-4 SCs
+#  (SC-1 ordered-exactly-once, SC-2 interruptible-wait, SC-3 abort-
+#  latency, SC-4 no-stuck-modifiers + single-flight-clears) stay
+#  `human_needed` via the SC-8 a-d section in docs/PHASE2-TEST-PROTOCOL.md
+#  (extended in place by Plan 04-01).
 #
 #  Locked invariants this block MUST preserve:
 #    * checks 13/15/17/25 BYTE-IDENTICAL (Phase-2 + Phase-1 byte-freeze)
@@ -907,14 +917,13 @@ fi
 #          only the loop body inside try is the legal edit window
 # ===========================================================================
 echo "------------------------------------------------------------"
-echo " PHASE 4 (Sequence Engine) checks 31-37 -- EXPECTED-RED until"
-echo " the source-writing wave lands (Plan 04-02 emits the Phase-4"
-echo " DispatchStep + DispatchClick + DispatchWait + ValidateStep +"
-echo " replaces WorkerTick lines 735-744; Plan 04-03 finalizes 31-37"
-echo " to MUST-PASS). Static green is NOT the Phase-4 gate -- SC"
-echo " behavior is human_needed via SC-8 in docs/PHASE2-TEST-PROTOCOL.md"
-echo " (extended in place; ACT-01 + ACT-03 + ACT-05 + D-16 step-shape"
-echo " load-time rejection)."
+echo " PHASE 4 (Sequence Engine) checks 31-37 -- MUST-PASS as of Plan"
+echo " 04-03 (the LAST Phase-4 wave; Phase-4 source delivered by Plan"
+echo " 04-02). The Phase-4 wave-deferral is FINALIZED -- a missing/"
+echo " violating token forces exit 1. Static green is NOT the Phase-4"
+echo " gate -- SC-8 a-d behavior is human_needed via the SC-8 section"
+echo " in docs/PHASE2-TEST-PROTOCOL.md (ACT-01 + ACT-03 + ACT-05 +"
+echo " D-16 step-shape load-time rejection)."
 
 # --- 31. DispatchStep function defined AND switches on step["type"] (D-08
 #         + D-11; the discriminated-union worker pattern). Anchored to the
@@ -926,7 +935,7 @@ if [ -f "$MAIN" ] \
    && grep -qE 'switch[[:space:]]+step\["type"\]' "$MAIN"; then
     pass "31. DispatchStep(step) defined + switches on step[\"type\"] (D-01 discriminated-union worker pattern)"
 else
-    p4red "31. DispatchStep / switch step[\"type\"] missing (EXPECTED-RED until Plan 04-02; D-01 discriminated-union worker pattern)"
+    fail "31. DispatchStep / switch step[\"type\"] missing (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; D-01 discriminated-union worker pattern)"
 fi
 
 # --- 32. D-08 two-call click invariant in the DISPATCHER context: BOTH
@@ -952,10 +961,10 @@ if [ -f "$MAIN" ]; then
     if [ "$mm_call" = 1 ] && [ "$mb_call" = 1 ]; then
         pass "32. D-08 two-call click invariant: InjectMouseMove(step[...]) AND InjectMouseButton(...,step[...]) both called from dispatcher (move + button split preserves Phase-3 chokepoint abort cadence)"
     else
-        p4red "32. D-08 two-call click invariant missing in dispatcher (EXPECTED-RED until Plan 04-02; got mm_call=$mm_call mb_call=$mb_call; click MUST be InjectMouseMove(step[\"x\"], step[\"y\"]) THEN InjectMouseButton(...,step[\"count\"]==2 ? \"Double\":\"Click\"), never a single AHK Click x,y,...)"
+        fail "32. D-08 two-call click invariant missing in dispatcher (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; got mm_call=$mm_call mb_call=$mb_call; click MUST be InjectMouseMove(step[\"x\"], step[\"y\"]) THEN InjectMouseButton(...,step[\"count\"]==2 ? \"Double\":\"Click\"), never a single AHK Click x,y,...)"
     fi
 else
-    p4red "32. \$MAIN absent for D-08 two-call click scan (EXPECTED-RED until Plan 04-02)"
+    fail "32. \$MAIN absent for D-08 two-call click scan (MUST-PASS as of Plan 04-03 — Phase-4 source delivered)"
 fi
 
 # --- 33. D-11 type-step calls InjectText(step["text"]). Anchored to the
@@ -966,7 +975,7 @@ if [ -f "$MAIN" ] \
    && grep -qE 'InjectText\(step\["text"\]\)' "$MAIN"; then
     pass "33. D-11 type-step = InjectText(step[\"text\"]) (SendText backend; literal-interpretation; atomic SendInput batch)"
 else
-    p4red "33. InjectText(step[\"text\"]) missing in dispatcher (EXPECTED-RED until Plan 04-02; D-11 type-step contract)"
+    fail "33. InjectText(step[\"text\"]) missing in dispatcher (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; D-11 type-step contract)"
 fi
 
 # --- 34. D-05 chunked-wait signature: the wait branch contains ALL three
@@ -998,10 +1007,10 @@ if [ -f "$MAIN" ]; then
        && [ "$whole_sleep_bad" = 0 ]; then
         pass "34. D-05 chunked-wait signature: A_TickCount + Sleep(...) + if (State.Abort); no bare Sleep step[\"ms\"] (interruptible wait; SC-2 / SC-3 / ACT-05 / Pitfall 2)"
     else
-        p4red "34. D-05 chunked-wait signature incomplete OR forbidden bare Sleep step[\"ms\"] present (EXPECTED-RED until Plan 04-02; got tick_ok=$tick_ok sleep_paren=$sleep_paren abort_poll=$abort_poll whole_sleep_bad=$whole_sleep_bad)"
+        fail "34. D-05 chunked-wait signature incomplete OR forbidden bare Sleep step[\"ms\"] present (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; got tick_ok=$tick_ok sleep_paren=$sleep_paren abort_poll=$abort_poll whole_sleep_bad=$whole_sleep_bad)"
     fi
 else
-    p4red "34. \$MAIN absent for D-05 chunked-wait scan (EXPECTED-RED until Plan 04-02)"
+    fail "34. \$MAIN absent for D-05 chunked-wait scan (MUST-PASS as of Plan 04-03 — Phase-4 source delivered)"
 fi
 
 # --- 35. D-12 pre-step abort gate: an `if (State.Abort)` (or `if State.Abort`)
@@ -1050,10 +1059,10 @@ if [ -f "$MAIN" ]; then
     if [ "$g_ok" = "1" ] && [ "$g_seen" = "1" ]; then
         pass "35. D-12 pre-step abort gate: if (State.Abort) immediately precedes a DispatchStep( call (SC-3 between-steps <=25 ms threshold)"
     else
-        p4red "35. D-12 pre-step abort gate missing (EXPECTED-RED until Plan 04-02; got gate_ok=$g_ok seen_call=$g_seen; the if (State.Abort) break MUST precede DispatchStep() in the worker for SC-3)"
+        fail "35. D-12 pre-step abort gate missing (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; got gate_ok=$g_ok seen_call=$g_seen; the if (State.Abort) break MUST precede DispatchStep() in the worker for SC-3)"
     fi
 else
-    p4red "35. \$MAIN absent for D-12 pre-step-gate scan (EXPECTED-RED until Plan 04-02)"
+    fail "35. \$MAIN absent for D-12 pre-step-gate scan (MUST-PASS as of Plan 04-03 — Phase-4 source delivered)"
 fi
 
 # --- 36. D-16 step-shape load-time rejection: ValidateStep function
@@ -1090,10 +1099,10 @@ if [ -f "$MAIN" ]; then
     if [ "$validate_def" = 1 ] && [ "$rt_order_ok" = 1 ]; then
         pass "36. D-16 ValidateStep defined + called inside RegisterTriggers BEFORE the first Hotkey() line (step-shape load-time rejection; V5 ASVS L1 input validation; aggregated MsgBox UX)"
     else
-        p4red "36. D-16 ValidateStep missing OR not reached before first Hotkey() (EXPECTED-RED until Plan 04-02; validate_def=$validate_def rt_order_ok=$rt_order_ok; ValidateStep MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path)"
+        fail "36. D-16 ValidateStep missing OR not reached before first Hotkey() (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; validate_def=$validate_def rt_order_ok=$rt_order_ok; ValidateStep MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path)"
     fi
 else
-    p4red "36. \$MAIN absent for D-16 ValidateStep scan (EXPECTED-RED until Plan 04-02)"
+    fail "36. \$MAIN absent for D-16 ValidateStep scan (MUST-PASS as of Plan 04-03 — Phase-4 source delivered)"
 fi
 
 # --- 37. D-13 WorkerTick envelope BYTE-STABLE (defence-in-depth). Extract
@@ -1156,13 +1165,13 @@ if [ -f "$MAIN" ]; then
         if [ "$env_ok" = 1 ]; then
             pass "37. D-13 WorkerTick envelope byte-stable AND Phase-4 loop body present (try/finally + single-flight gate + State.Abort reset + ReleaseHeldModifiers_Stub call all preserved; DispatchStep( called from worker loop body; SC-4 no-stuck-modifiers contract inherited from Phase 2/3)"
         else
-            p4red "37. D-13 WorkerTick envelope tampered OR Phase-4 loop body absent (EXPECTED-RED until Plan 04-02; one of: try/finally / State.Running / State.Abort / ReleaseHeldModifiers_Stub envelope anchor MISSING from WorkerTick body, OR DispatchStep( call not yet present in worker loop body; SC-4 broken or Phase-4 dispatcher not landed)"
+            fail "37. D-13 WorkerTick envelope tampered OR Phase-4 loop body absent (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; one of: try/finally / State.Running / State.Abort / ReleaseHeldModifiers_Stub envelope anchor MISSING from WorkerTick body, OR DispatchStep( call not yet present in worker loop body; SC-4 broken or Phase-4 dispatcher not landed)"
         fi
     else
-        p4red "37. WorkerTick() definition not found (EXPECTED-RED until Plan 04-02; D-13 envelope guard needs WorkerTick to exist)"
+        fail "37. WorkerTick() definition not found (MUST-PASS as of Plan 04-03 — Phase-4 source delivered; D-13 envelope guard needs WorkerTick to exist)"
     fi
 else
-    p4red "37. \$MAIN absent for D-13 envelope scan (EXPECTED-RED until Plan 04-02)"
+    fail "37. \$MAIN absent for D-13 envelope scan (MUST-PASS as of Plan 04-03 — Phase-4 source delivered)"
 fi
 
 echo "------------------------------------------------------------"
@@ -1190,46 +1199,47 @@ echo "MUST PASS too -- the Phase-3 wave-deferral (p3_red, introduced"
 echo "by Plan 03-01) is REMOVED. SC-7 a-e (Phase-3 ACT-04 + SC-2/3/4)"
 echo "behavior stays human_needed via the SC-7 section in"
 echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
-# As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 nothing is legitimately
-# deferred for Phase 0/1/2/2.1/3: any remaining `expected_red` RED is a
-# genuinely-missing artifact (src/WinMouse.ahk / build.bat absent) and is
-# a HARD failure; every Phase-2, Phase-2.1, AND Phase-3 violation
-# increments `fails`. The Phase-2.1 `p21red`/`p21_red` deferral counter +
-# the `p21_delivered` Plan-02.1-02 delivery sentinel that Plan 02.1-01
-# RE-INTRODUCED are now REMOVED (Plan 02.1-03 finalize); the Phase-3
-# `p3red`/`p3_red` deferral counter Plan 03-01 introduced is now REMOVED
-# (Plan 03-03 finalize) -- checks 21-25 AND checks 26-30 are ordinary
-# mandatory checks counted in `fails`, exactly like checks 12-20.
+echo "As of Plan 04-03 (the LAST Phase-4 wave) all checks 31-37"
+echo "MUST PASS too -- the Phase-4 wave-deferral (p4_red, introduced"
+echo "by Plan 04-01) is REMOVED. SC-8 a-d (Phase-4 ACT-01 + ACT-03 +"
+echo "ACT-05 + D-16 step-shape load-time rejection) behavior stays"
+echo "human_needed via the SC-8 section in"
+echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
+# As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 / 04-03 nothing is
+# legitimately deferred for Phase 0/1/2/2.1/3/4: any remaining
+# `expected_red` RED is a genuinely-missing artifact (src/WinMouse.ahk /
+# build.bat absent) and is a HARD failure; every Phase-2, Phase-2.1,
+# Phase-3, AND Phase-4 violation increments `fails`. The Phase-2.1
+# `p21red`/`p21_red` deferral counter + the `p21_delivered`
+# Plan-02.1-02 delivery sentinel that Plan 02.1-01 RE-INTRODUCED are
+# now REMOVED (Plan 02.1-03 finalize); the Phase-3 `p3red`/`p3_red`
+# deferral counter Plan 03-01 introduced is REMOVED (Plan 03-03
+# finalize); the Phase-4 `p4red`/`p4_red` deferral counter Plan 04-01
+# introduced is REMOVED (Plan 04-03 finalize) -- checks 21-25,
+# checks 26-30, AND checks 31-37 are ordinary mandatory checks counted
+# in `fails`, exactly like checks 12-20.
 if [ "$expected_red" -gt 0 ]; then
     echo "ERROR: $expected_red check(s) RED -- a required artifact is"
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
-    echo "as of Plan 01-03/02-03/02.1-03/03-03; treating this as a hard failure."
-fi
-if [ "$p4_red" -gt 0 ]; then
-    echo "PHASE 4: $p4_red check(s) EXPECTED-RED (Phase-4 source not yet"
-    echo "written; Plan 04-02 turns 31-37 green; Plan 04-03 finalizes them"
-    echo "by flipping p4red() -> fail() AND removing the p4_red mechanism,"
-    echo "mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 / Plan 03-03"
-    echo "26-30 finalize discipline). This is NOT a failure -- p4_red does"
-    echo "NOT enter the exit-0 gate (the gate stays"
-    echo "[ fails -eq 0 ] && [ expected_red -eq 0 ])."
+    echo "as of Plan 01-03/02-03/02.1-03/03-03/04-03; treating this as a hard failure."
 fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
-    echo "RESULT: ALL static checks 1-30 PASS (Phase-4 31-37 may be"
-    echo "EXPECTED-RED via p4_red until Plan 04-02 lands); Phase-1 +"
-    echo "Phase-2 + Phase-2.1 + Phase-3 static contract met; there are NO"
-    echo "EXPECTED-RED checks remaining for ANY phase (the Phase-3"
-    echo "wave-deferral is finalized by Plan 03-03, mirroring the"
-    echo "Phase-1 8-9 / Phase-2 12-20 / Phase-2.1 21-25 finalize);"
-    echo "behavioral SCs stay human_needed -- NOT the gate. The"
-    echo "Phase-2.1 behavioral gate is SC-6 (TRIG-05) and the Phase-3"
-    echo "behavioral gate is SC-7 a-e (ACT-04 + SC-2/3/4) in"
+    echo "RESULT: ALL static checks 1-37 PASS (Phase-1 + Phase-2 +"
+    echo "Phase-2.1 + Phase-3 + Phase-4 static contract met); there are"
+    echo "NO EXPECTED-RED checks remaining for ANY phase (the Phase-4"
+    echo "wave-deferral is finalized by Plan 04-03, mirroring the"
+    echo "Phase-1 8-9 / Phase-2 12-20 / Phase-2.1 21-25 / Phase-3 26-30"
+    echo "finalize); behavioral SCs stay human_needed -- NOT the gate."
+    echo "The Phase-2.1 behavioral gate is SC-6 (TRIG-05), the Phase-3"
+    echo "behavioral gate is SC-7 a-e (ACT-04 + SC-2/3/4), and the"
+    echo "Phase-4 behavioral gate is SC-8 a-d (ACT-01 + ACT-03 + ACT-05"
+    echo "+ D-16 step-shape load-time rejection) -- all in"
     echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
     exit 0
 else
     total=$((fails + expected_red))
     echo "RESULT: $total check(s) FAILED (fails=$fails, missing-artifact=$expected_red)."
-    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03/03-03 -- every"
+    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03/03-03/04-03 -- every"
     echo "failure above is a genuine contract violation that must be fixed."
     exit 1
 fi
