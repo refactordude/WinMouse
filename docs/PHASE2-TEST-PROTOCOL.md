@@ -1,4 +1,4 @@
-# Phase 2 (Hook Engine) — On-Target Operator Test Protocol
+# Phase 2 (Hook Engine) + Phase 3 (Input Injection) — On-Target Operator Test Protocol
 
 > **Who runs this:** A human operator with physical access to the real (or an
 > accurately cloned) **Windows 10 Enterprise 2016 LTSB, build 14393** target,
@@ -32,6 +32,26 @@
 > defeat the entire purpose of this hard gate. No on-target result may be
 > inferred, simulated, or filled in by anyone who did not physically run the
 > steps below.
+>
+> **Phase 3 (Input Injection) addition (SC-7 a-e):** WinMouse now has an
+> input-synthesis chokepoint (`SendInput` scancode keyboard + absolute
+> virtual-desktop mouse + the AHK-native SendLevel/InputLevel self-injection
+> sentinel that closes the Phase-2 hook feedback loop + the real
+> modifier-release-on-abort body filling the Phase-2
+> `ReleaseHeldModifiers_Stub()` contract). The behavioral truth of the four
+> Phase-3 success criteria — **SC-1** (a "press a key or key combination"
+> step including extended keys like NumpadEnter/arrows is delivered correctly
+> to the focused app via scancode SendInput), **SC-2** (the sentinel closes
+> the loop: injecting a key that collides with a registered trigger does NOT
+> re-fire the Phase-2 hook), **SC-3** (any abort path releases every modifier
+> the injector pressed; no stuck Ctrl/Alt/Shift afterwards), and **SC-4**
+> (absolute mouse uses `MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK` with
+> 0–65535 normalization and is correct across multi-monitor including
+> monitors at negative X) — is only establishable on the physical target.
+> SC-7 a-e below is the manual gate for those four SCs plus a SC-1..SC-6
+> non-regression re-run. The HARD GATE applies to SC-7 with the same
+> discipline: **`human_needed`** until SC-7's filled RESULTS TEMPLATE is
+> returned; an assumed/simulated pass is **REJECTED**.
 
 ---
 
@@ -47,6 +67,12 @@
 | **SC-4** | **SC-4** | panic alone is a swallowed no-op; panic aborts a running stub; panic aborts during a bounded WAIT; panic works with Ctrl held (`$CtrlBreak`); the Ctrl+NumLock interaction recorded as a known/accepted edge | five sub-observations + Ctrl+NumLock edge record |
 | **SC-5** | **SC-5** | after 30 min armed + periodic triggering, hotkeys AND panic still fire (hook not silently dropped / auto-re-armed); `HooksLost` never falsely set in normal operation; no perceptible input hiccup from the watchdog re-arm | end-of-soak fires Y/N + HooksLost-false-set Y/N + hiccup Y/N |
 | **SC-6a/b/c/d/e/f** | **TRIG-05** | a modifier+general-key (Ctrl+Alt+F class) combo fires while another app focused AND is swallowed; single-modifier-general / zero-modifier / Win-modifier bindings are rejected at startup with a diagnostic and never registered; existing numpad triggers (incl. the relaxed ≥1 multi-modifier) still fire; panic/soak unaffected | six explicit Y/N sub-results + startup-diagnostic text |
+| _Phase 3 (Input Injection) — SC-7 a-e_ | | | |
+| **SC-7a** | **Phase-3 SC-1** (ACT-04) | a chord step delivers Enter, Tab, Ctrl+S and a representative extended key (NumpadEnter and an arrow) correctly into the focused app via scancode SendInput | per-key Y/N + observed text |
+| **SC-7b** | **Phase-3 SC-2** | the SendLevel<InputLevel sentinel closes the Phase-2 hook loop: an injected key that collides with a registered trigger does NOT cause the trigger to re-fire | re-fire Y/N + second-dispatch Y/N |
+| **SC-7c** | **Phase-3 SC-3** | panic mid-multi-chord releases every modifier the injector pressed; the user's PHYSICALLY-held modifiers are not spuriously released | injector-Ctrl released Y/N + user-held Ctrl unaffected Y/N |
+| **SC-7d** | **Phase-3 SC-4** | absolute virtual-desktop mouse hits a target on a SECONDARY monitor at NEGATIVE X within ≤1px (Pitfall 5 / RESEARCH NOTE B — if FAIL, activate the documented commented MOUSEINPUT VIRTUALDESK fallback and re-run) | hit Y/N + monitor layout sketch + dx/dy |
+| **SC-7e** | **Phase-3 no-regression** | SC-1..SC-6 still pass with the Phase-3 injector loaded (the sentinel does NOT mask panic — physical events bypass InputLevel; Open Question 1) | SC-1..SC-6 re-run all Y/N |
 | **Diag** | Open Question 1 | the on-target `LowLevelHooksTimeout` registry value (completeness only — immaterial to the sub-ms-handler design) | recorded value or "absent — OS default" |
 
 > **No DPI / coordinate hardware re-test here.** Phase 2 is the hook engine
@@ -274,6 +300,222 @@
 
 ---
 
+## SC-7 — Phase 3 (Input Injection) behavioral gate
+
+> **Why this exists:** Phase 3 adds the input-synthesis chokepoint
+> (`SendInput` scancode keyboard + absolute virtual-desktop mouse + the
+> AHK-native SendLevel/InputLevel self-injection sentinel + the real
+> modifier-release-on-abort body). The static gate `bash
+> scripts/check-foundation.sh` (checks 26–30) anchors the SOURCE shape; it
+> cannot prove the chord actually appears in the target app, that the
+> sentinel ordering actually closes the hook loop, that panic mid-chord
+> actually releases the injector's modifier, or that the absolute-mouse
+> mapping actually lands on a multi-monitor target. SC-7 is that proof.
+>
+> SC-7 a-e is **`human_needed`** — an assumed/simulated/inferred pass is
+> **REJECTED** (Phase 0/1/2/2.1 hard-gate discipline).
+
+### Pre-SC-7: bindings.json fixture
+
+Before SC-7, place this in `winmouse.config.json` (beside `WinMouse.exe`)
+and restart WinMouse so the bindings register:
+
+- A binding with trigger Ctrl+Alt+F (or Ctrl+Alt+Numpad1 — anything you can
+  bind in your build) whose first step is a single InjectChord(`^s`).
+  Operator will manually call into the injector via the dry-run / trigger
+  path appropriate to this build (or use the same one-liner test harness
+  used for SC-1 stub firing — the exact harness shape is build-dependent;
+  see SC-1 setup).
+- A second binding (or second step) that injects `{NumpadEnter}` and then
+  an arrow key `{Right}` — the extended-key path (KEYEVENTF_EXTENDEDKEY).
+- A third "multi-chord step" binding whose ordered steps are: InjectChord
+  `^a` (Ctrl+A — Select All), InjectChord `^c` (Ctrl+C — Copy), then a
+  bounded delay or no-op (this is where the operator presses panic).
+- A fourth binding (or a separate operator-driven action) that calls
+  InjectMouseMove to a coordinate on the SECONDARY monitor at NEGATIVE X
+  (see SC-7d for the coordinate selection).
+
+If this build does not yet expose a binding-side InjectChord step (Phase 4
+ships those), call the injector functions directly via the AHK debug
+harness used for SC-1: the SC is on the injector primitives' END-TO-END
+effect, not the Phase-4 step dispatcher. The operator selects whichever
+mechanism delivers an `InjectChord("^", "s")` / `InjectKey("{NumpadEnter}")`
+/ `InjectMouseMove(x, y)` call to the injector built in Plan 03-02.
+
+### SC-7a — Chord delivery (ACT-04 / Phase-3 SC-1)
+
+1. Open Notepad. Click in it so it has focus. Empty the document (Ctrl+A,
+   Delete) — the operator uses the keyboard for this setup so the test
+   keystrokes that follow can be cleanly attributed to the injector.
+2. Trigger the Ctrl+Alt+F binding (or whatever binding wraps a
+   `InjectChord("^", "s")` step in this build). Confirm Notepad's "Save As"
+   dialog opens — this is the unambiguous evidence Ctrl+S reached Notepad as
+   one atomic chord.
+3. Dismiss the dialog (Esc). Trigger the binding that injects
+   `{NumpadEnter}` then `{Right}` then `{Right}` then types the literal
+   character `X`. Confirm Notepad now contains a single newline followed by
+   two right-arrow-equivalent cursor movements ending in `X` at column 2 of
+   the second line (i.e. the extended-key NumpadEnter was delivered as
+   Enter, and the extended-key Right arrow moved the cursor). **Record
+   per-key Y/N.**
+4. Trigger an `{Enter}` step (main-keyboard Enter, NOT NumpadEnter) and a
+   `{Tab}` step. Confirm both arrive (newline + tab). Record Y/N.
+
+**PASS** = all four chord types (Ctrl+S, NumpadEnter+Right, Enter, Tab)
+land correctly. Any miss = FAIL (likely cause: the named extended key did
+not get the KEYEVENTF_EXTENDEDKEY / `0xE0` prefix; flag the named-key
+mapping as suspect — Assumption A1).
+
+### SC-7b — Sentinel-loop closure (Phase-3 SC-2)
+
+1. With the bindings still loaded, configure (or arm via the harness) a
+   binding whose trigger is **Ctrl+Alt+F** and whose first step injects
+   **the same chord Ctrl+Alt+F** via InjectChord. (Pick whatever combo your
+   build can both register as a trigger AND inject — Ctrl+Alt+F is the
+   default; if the build prefers Ctrl+Alt+Numpad1 use that, but be
+   consistent.) The hypothesis under test: if the SendLevel<InputLevel
+   sentinel works, injecting the colliding chord must NOT re-fire the hook.
+2. Open the AHK / WinMouse log / debug ListView (or simply pre-stage Notepad
+   to detect a second worker dispatch via an observable side-effect — e.g.
+   the binding's last step types the literal text `RUN_<n>` where <n>
+   increments). Reset the counter to 0.
+3. Press **Ctrl+Alt+F** once on the physical keyboard. The hook fires, the
+   worker runs the binding, the binding's first step injects Ctrl+Alt+F
+   into the foreground.
+4. Observe: **only ONE** dispatch fires (the operator sees `RUN_1` in
+   Notepad, never `RUN_2`). The injected Ctrl+Alt+F must NOT re-trigger
+   the hook. **Record Y/N: did the hook re-fire on the injected event?**
+   (Expected: NO — the sentinel closes the loop.)
+5. As a sanity reverse-check: **Differential** — temporarily comment out the
+   `"I1"` option on the test binding's Hotkey registration (or use a
+   separate build), restart WinMouse, repeat step 3. Confirm WITHOUT the
+   `"I1"` the hook DOES re-fire (you see `RUN_2`, possibly cascading until
+   a single-flight terminates it). Restore `"I1"`. This is the differential
+   proof that the option, not coincidence, is what closes the loop.
+   **Record Y/N.**
+
+**PASS** = step 4 = NO re-fire AND step 5 differential confirms the option
+is the cause. FAIL = re-fire happened with `"I1"` set (SendLevel ordering
+broken — Plan 03-03 must investigate; likely cause: a Hotkey() call missed
+the `"I1"` option, or the injector accidentally elevated its SendLevel).
+
+### SC-7c — No stuck modifier on mid-chord panic (Phase-3 SC-3)
+
+1. Open Notepad and click in it. Empty it.
+2. Trigger the multi-chord binding (steps: InjectChord `^a`, InjectChord
+   `^c`, bounded delay, ...). The bounded delay between chord 2 and a
+   chord 3 (or a chord 3 + chord 4) is where the operator will press
+   panic.
+3. As soon as the worker enters the bounded delay (observable: Ctrl+A has
+   selected all, Ctrl+C has copied — but no further injected typing has
+   happened yet) press **Pause** (or Ctrl+Break) — the panic key.
+4. Observe: the sequence stops. Now press a regular character key on the
+   physical keyboard, e.g. `a`. **Record: did `a` arrive in Notepad as a
+   plain letter, or did it arrive as Ctrl+A (i.e. select-all fired again)?**
+   If Ctrl was left STUCK by the injector across the panic, pressing `a`
+   physically would behave as Ctrl+A — that is the failure mode SC-3 is
+   designed to catch.
+   - PASS = `a` arrives as plain `a` (Ctrl was released by
+     ReleaseHeldModifiers).
+   - FAIL = `a` triggers Ctrl+A (Ctrl was stuck — Pattern 3 / Pitfall 3 is
+     broken; likely cause: the counter increment was AFTER SendInput
+     instead of BEFORE, OR the release path was not called from the
+     worker `finally`).
+5. **Differential reverse-check (user-held modifier untouched, SC-3
+   negative half — Pitfall 4):** physically hold Ctrl down on the keyboard.
+   While holding Ctrl, trigger the multi-chord binding. Press panic
+   mid-chord. KEEP holding Ctrl. Now release Ctrl and immediately type `a`.
+   **Record:** did `a` arrive as plain `a` (PASS — injector did not
+   spuriously released the user's Ctrl) or did Ctrl behave as released
+   before the user actually let go (FAIL — blanket release path is
+   wrongly touching the user's physical modifier)?
+
+**PASS** = steps 4 = clean release of injector-pressed Ctrl AND step 5 =
+no spurious release of user-held Ctrl. Either FAIL = a Pattern 3
+regression.
+
+### SC-7d — Absolute virtual-desktop mouse on a multi-monitor negative-X target (Phase-3 SC-4)
+
+> **Hardware prerequisite:** this scenario requires a SECONDARY monitor
+> physically positioned to the LEFT of the primary monitor (so the
+> secondary monitor's X coordinates are NEGATIVE in the virtual-desktop
+> frame). If the test target only has one monitor, **record "N/A — single
+> monitor, deferred"** and skip; flag in the SUMMARY so the Phase-3 gate
+> records the deferral honestly.
+
+1. With a two-monitor layout (secondary at negative X), open Notepad on
+   the SECONDARY monitor and position its window so you have a clear
+   visual target (e.g. the Notepad title bar).
+2. Record the virtual-desktop metrics displayed by the Phase-0 spike
+   (re-run `feasibility_phase0.exe` if needed — `vx`/`vy`/`vw`/`vh` from
+   the spike's STEP-4 MsgBox table). Pick a target coordinate on the
+   secondary monitor — for example, the centre of Notepad's title bar
+   (observed (x,y) value).
+3. Trigger the binding (or call the harness) that runs
+   `InjectMouseMove(x, y)`. **Observe** where the cursor lands. Measure
+   the delta from the intended target.
+   - PASS = cursor lands within ≤1px of the target on the SECONDARY
+     monitor.
+   - FAIL = cursor lands on the primary monitor / at the primary's left
+     edge / clamps to (0, …). This is the multi-monitor negative-X drift
+     described in 03-RESEARCH.md Pitfall 5 / RESEARCH NOTE B / Assumption
+     A3.
+4. **If FAIL:** activate the documented commented MOUSEINPUT VIRTUALDESK
+   fallback (Plan 03-02 ships it commented in `InjectMouseMove`). Comment
+   out the active `MouseMove x, y, 0` line; uncomment the
+   `vx := SysGet(76)…` + `DllCall("SendInput", …)` block. Rebuild
+   WinMouse. Re-run step 3. **Record:** did the fallback land within
+   ≤1px? If YES, the fallback is the on-target path; record this in the
+   SUMMARY so a Phase-4 follow-up plan can promote it from commented to
+   active.
+
+**Record:** primary path PASS/FAIL/N-A + fallback PASS/FAIL/n-a + dx/dy
+observed + monitor layout sketch.
+
+### SC-7e — Phase-2 / Phase-2.1 non-regression with Phase 3 active (Phase-3 no-regression)
+
+> **Why this exists:** Phase 3 adds the per-hotkey `"I1"` option to the
+> Phase-2 trigger and panic Hotkey() registrations and replaces the
+> `ReleaseHeldModifiers_Stub()` body. The risk is that the SendLevel/
+> InputLevel sentinel accidentally suppresses the panic key (a Pitfall-7
+> regression: panic must remain physical-only and must NOT be masked by
+> the InputLevel filter) or that the replaced stub body somehow
+> destabilises the worker's `finally` cleanup. Re-run SC-1..SC-6 with the
+> Phase-3 injector loaded.
+
+1. **SC-1 re-run with Phase 3 active:** trigger the modifier+numpad
+   binding from outside Notepad; confirm the hook fires while another app
+   is focused; confirm the bare numpad pass-through still works.
+   **Record:** SC-1 Y/N.
+2. **SC-2 re-run:** NumLock-ON fires + NumLock-OFF fires. **Record:**
+   SC-2 Y/N.
+3. **SC-3 re-run:** held trigger fires exactly once; re-press while
+   running dropped; re-press after release fires again. **Record:**
+   SC-3a/b/c Y/N each.
+4. **SC-4 re-run (the load-bearing panic check):** press Pause alone
+   (idle no-op + swallowed). Trigger a long step then press Pause —
+   confirm the worker aborts (this is the physical-events-bypass-
+   InputLevel proof: panic still fires even though the hook now has
+   InputLevel 1). Press panic during a bounded delay step. Press Ctrl
+   then Pause (`$CtrlBreak`) — confirm panic still fires. **Record:**
+   SC-4 sub-Y/N.
+5. **SC-5 re-run:** 30-minute armed soak with periodic triggering;
+   hotkeys + panic still fire at the end of the soak; `HooksLost` never
+   falsely set. **Record:** SC-5 Y/N.
+6. **SC-6 re-run (TRIG-05 general-key + universal anti-clobber):** the
+   six SC-6 sub-scenarios (a Ctrl+Alt+F fires + swallowed, single-mod
+   general rejected, zero-mod rejected, Win rejected, Ctrl+Numpad1 still
+   fires, Ctrl+Alt+Numpad1 fires, panic + soak unaffected). **Record:**
+   SC-6a..f Y/N each.
+
+**PASS** = SC-1..SC-6 all PASS with Phase 3 active. Any FAIL = the
+Phase-3 edits regressed a Phase-2/2.1 invariant; the most likely cause is
+a missed `"I1"` option (check 27 would have caught a missing one — but
+SC-4/SC-7e is the runtime confirmation that ALL Hotkey() registrations,
+not just the ones the static check counted, carry the option).
+
+---
+
 ## Diagnostic — LowLevelHooksTimeout (completeness only)
 
 30. **Optional / completeness:** on the target, open a Command Prompt and run
@@ -384,10 +626,49 @@ reg query value:                [ ] ______ ms   [ ] absent — OS default
 ____________________________________________________________________
 ____________________________________________________________________
 
+-- SC-7a: chord delivery (ACT-04 / Phase-3 SC-1) --
+Ctrl+S opens Save As in Notepad?                    [ ] Y [ ] N
+NumpadEnter + Right + Right + X produced "newline + cursor-right x2 + X"?  [ ] Y [ ] N
+{Enter} typed a newline?                            [ ] Y [ ] N
+{Tab} typed a tab?                                  [ ] Y [ ] N
+
+-- SC-7b: sentinel-loop closure (Phase-3 SC-2) --
+Injected Ctrl+Alt+F re-fired the hook?              [ ] YES (FAIL) [ ] NO (PASS)
+RUN_1 observed only, never RUN_2?                   [ ] Y [ ] N
+Differential (without "I1") confirms hook re-fires? [ ] Y [ ] N
+
+-- SC-7c: no stuck modifier on mid-chord panic (Phase-3 SC-3) --
+After panic mid-chord, physical `a` arrives as plain `a` (not Ctrl+A)? [ ] Y [ ] N
+Reverse: user-held Ctrl is NOT spuriously released? [ ] Y [ ] N
+
+-- SC-7d: absolute virtual-desktop mouse, secondary monitor at negative X (Phase-3 SC-4) --
+Layout sketch (e.g. [SEC -1920..0][PRI 0..1920]):   ____________________
+Target coords (x, y) on secondary:                   (______, ______)
+Primary path: cursor landed within <=1px?            [ ] Y [ ] N [ ] N/A (single monitor)
+  Observed dx, dy:                                   ( _____ , _____ )
+If primary FAIL: fallback DllCall activated + re-run? [ ] Y [ ] N [ ] n/a
+  Fallback path landed within <=1px?                 [ ] Y [ ] N [ ] n/a
+
+-- SC-7e: SC-1..SC-6 non-regression with Phase 3 active --
+SC-1 still PASS?                                    [ ] Y [ ] N
+SC-2 still PASS?                                    [ ] Y [ ] N
+SC-3 still PASS (all three sub-results)?            [ ] Y [ ] N
+SC-4 still PASS (panic still fires with Phase 3)?   [ ] Y [ ] N
+SC-5 still PASS (30-min soak)?                      [ ] Y [ ] N
+SC-6 still PASS (all six sub-results)?              [ ] Y [ ] N
+
 -- OVERALL Phase 2 behavioral result --
 SC-1 [ ] PASS [ ] FAIL   SC-2 [ ] PASS [ ] FAIL   SC-3 [ ] PASS [ ] FAIL
 SC-4 [ ] PASS [ ] FAIL   SC-5 [ ] PASS [ ] FAIL   SC-6 [ ] PASS [ ] FAIL
-Overall: [ ] PASS  [ ] FAIL   Notes: ______________________________________
+Phase-2 Overall: [ ] PASS  [ ] FAIL
+
+-- OVERALL Phase 3 behavioral result (SC-7 a-e) --
+SC-7a (chord)      [ ] PASS [ ] FAIL
+SC-7b (sentinel)   [ ] PASS [ ] FAIL
+SC-7c (no-stuck)   [ ] PASS [ ] FAIL
+SC-7d (abs mouse)  [ ] PASS [ ] FAIL [ ] N/A (single monitor)
+SC-7e (no-regress) [ ] PASS [ ] FAIL
+Phase-3 Overall:   [ ] PASS  [ ] FAIL   Notes: ____________________________
 ```
 
 ---
@@ -400,4 +681,9 @@ returned, Phase 2 behavioral verification stays **`human_needed`** — an
 assumed, simulated, or fabricated pass is explicitly **rejected** and would
 violate the hard-gate intent of this phase. A green
 `scripts/check-foundation.sh` is the source contract only; it is **not** the
-behavioral gate.
+behavioral gate. The SAME hard-gate discipline applies to Phase 3:
+returning the filled SC-7 a-e template is what allows the Phase-3
+behavioral gate to clear. Until it is returned, Phase 3 behavioral
+verification stays **`human_needed`**. A green
+`scripts/check-foundation.sh` (incl. the new Phase-3 checks 26-30) is the
+source contract only; it is **not** the Phase-3 gate.
