@@ -1,4 +1,4 @@
-# Phase 2 (Hook Engine) + Phase 3 (Input Injection) + Phase 4 (Sequence Engine) — On-Target Operator Test Protocol
+# Phase 2 (Hook Engine) + Phase 3 (Input Injection) + Phase 4 (Sequence Engine) + Phase 5 (Image-Click & Capture) — On-Target Operator Test Protocol
 
 > **Who runs this:** A human operator with physical access to the real (or an
 > accurately cloned) **Windows 10 Enterprise 2016 LTSB, build 14393** target,
@@ -72,6 +72,27 @@
 > the aggregated MsgBox at startup. SC-8 a-d is that proof. SC-8 stays
 > **`human_needed`** — an assumed/simulated/inferred pass is **REJECTED**
 > (Phase 0/1/2/2.1/3 hard-gate discipline; Pitfall 5).
+>
+> **Phase 5 (Image-Click & Capture) addition (SC-9 a-f):** WinMouse now
+> has an image-step type that locates a user-supplied PNG via FindText
+> (`lib/FindText.ahk` vendored; D-01 / D-23) and clicks the matched
+> region's anchor, OR aborts the sequence rather than ever clicking a
+> best-guess location ("a wrong click is worse than no click" — D-02
+> tight tolerance + D-03 ambiguity margin). It also adds the
+> `Ctrl+Shift+NumpadDot` (+ NumLock-OFF alias `NumpadDel`) coordinate-
+> capture hotkey (ACT-02). When any step fails, a two-tier failure
+> surface (D-19) shows the operator which step failed and why (tray
+> tooltip + queued off-worker MsgBox payload). The static gate `bash
+> scripts/check-foundation.sh` (checks 38-46) anchors the SOURCE shape;
+> it cannot prove an image step actually finds and clicks a target, that
+> a missing template actually aborts the sequence on the target, that
+> ambiguous matches actually abort, that the wait-for-appearance loop
+> actually stays panic-responsive within ≤50 ms, or that the captured
+> X,Y actually round-trips into a click step at the target DPI. SC-9
+> a-f is that proof. SC-9 stays **`human_needed`** — an
+> assumed/simulated/inferred pass is **REJECTED** (Phase 0/1/2/2.1/3/4
+> hard-gate discipline; 05-RESEARCH.md Pitfall 8 — static green is
+> necessary but not sufficient).
 
 ---
 
@@ -696,6 +717,251 @@ DESPITE the bad step).
 
 ---
 
+## SC-9 — Phase 5 (Image-Click & Capture) behavioral gate
+
+> **Why this exists:** Phase 5 plugs an `image` step type into the
+> Phase-4 dispatcher (`DispatchImage` alongside the byte-stable
+> `DispatchClick` / `DispatchType` / `DispatchWait` / `MouseBtnName`),
+> a coordinate-capture hotkey into the Phase-2 hook layer
+> (`Ctrl+Shift+NumpadDot` + NumLock-OFF alias), a two-tier failure
+> surface (tray tooltip + queued off-worker MsgBox) into the worker's
+> abort path, and a step-shape validator extension that folds into the
+> Phase-2.1 per-binding aggregation. The static gate `bash
+> scripts/check-foundation.sh` (checks 38-46) anchors the SOURCE shape
+> (D-01 / D-03 / D-08 / D-12 / D-13 / D-16 / D-18 / D-19 / D-23 / D-24);
+> it cannot prove the four behaviors above on the real LTSB target.
+> SC-9 is that proof.
+>
+> SC-9 a-f is **`human_needed`** — an assumed/simulated/inferred pass is
+> **REJECTED** (Phase 0/1/2/2.1/3/4 hard-gate discipline; 05-RESEARCH.md
+> Pitfall 8 — static green is necessary but not sufficient).
+>
+> "Wrong click is worse than no click" is the highest-priority Phase-5
+> invariant (CLAUDE.md Image-Matching Approach + PROJECT.md
+> Reliability constraint). SC-9b (not-found) and SC-9c (ambiguity)
+> directly verify this: a FAIL on either is a HARD Phase-5 failure
+> that blocks shipping image-click, not a tolerance-tuning concern.
+> SC-9d/e/f are reliability + responsiveness + capture round-trip
+> confirmations.
+>
+> Latency thresholds are stated as operator-judgement targets (D-18):
+> a stopwatch-grade measurement is not required; the operator reports
+> "felt immediate (under ~50 ms)" / "felt sluggish (over 50 ms)" with
+> a brief note describing the felt experience. If subjectively in
+> doubt, the operator records the doubt; an assumed pass is rejected.
+
+### Pre-SC-9: bindings.json fixtures + template PNG files
+
+Before SC-9, place this in `winmouse.config.json` (beside `WinMouse.exe`)
+and place the listed PNG files in the SAME directory as `WinMouse.exe`
+(D-07 relative-path resolution to `A_ScriptDir`). Restart WinMouse so
+the bindings register.
+
+- A binding **SC-9a-bind** with trigger Ctrl+Alt+I (or whatever combo
+  your build can register) and one step:
+  `{"type":"image","path":"sc9a-target.png","anchor":"center"}`
+  where `sc9a-target.png` is a small distinctive PNG capture of an
+  on-screen UI element (Notepad's "File" menu word; the Windows clock
+  area; a custom button). Capture this PNG on the SAME machine at the
+  same DPI (D-05) — re-capturing on a different machine or DPI breaks
+  the matcher.
+- A binding **SC-9b-bind** with trigger Ctrl+Alt+J and one step:
+  `{"type":"image","path":"sc9b-target.png"}` where `sc9b-target.png`
+  is a PNG of something NOT currently on screen (e.g. a screenshot of
+  a closed application's main button).
+- A binding **SC-9c-bind** identical to SC-9a-bind but pointing at a
+  template that appears TWICE on screen (e.g. two open Notepad windows
+  with the same title bar; a button that appears in two visible
+  toolbars).
+- A binding **SC-9d-bind** with trigger Ctrl+Alt+K and step
+  `{"type":"image","path":"sc9d-target.png","tolerance":0.01,
+   "region":{"x":0,"y":0,"w":960,"h":540}}` — looser tolerance + region
+  restricted to the top-left quadrant of a 1920×1080 display.
+- A binding **SC-9e-bind** with trigger Ctrl+Alt+L and step
+  `{"type":"image","path":"sc9e-target.png","wait_ms":5000}` — a
+  5-second wait-for-appearance against a template that will appear
+  mid-wait (or never, depending on the sub-test variant).
+- (SC-9f is a capture-hotkey test, no binding needed.)
+
+### SC-9a — IMG-01 happy path (image template found + clicked)
+
+1. Open the application/window whose UI element is in `sc9a-target.png`.
+   Make sure that element is fully visible on screen.
+2. Press the SC-9a-bind trigger (Ctrl+Alt+I) ONCE.
+3. **Observe** the cursor jump to the matched element and a left click
+   fire on it (the element activates: a menu opens, a button presses,
+   etc.).
+4. Verify NO stuck modifier: type physical `x` — confirm it arrives as
+   plain `x`. Record Y/N.
+5. Verify single-flight clears: press the trigger again — the same
+   match-and-click repeats. Record Y/N.
+
+**PASS** = cursor lands on the template's anchor (center by default)
+and a click fires; no stuck modifier; second trigger fires the same
+sequence. Any miss = FAIL (likely cause: FindText API signature drift
+— 05-RESEARCH.md Pitfall 1; DPI mismatch — D-05; wrong template
+captured).
+
+### SC-9b — IMG-02 not-found abort (no best-guess click)
+
+1. Make sure the application/window whose UI element is in
+   `sc9b-target.png` is NOT visible (close it, minimize it, or use a
+   capture of a screen state that no longer exists).
+2. Press the SC-9b-bind trigger (Ctrl+Alt+J) ONCE.
+3. **Observe** the step FAIL:
+   - Tray tooltip changes to `WinMouse — step 1 failed (not_found)` (or
+     similar — `not_found` is the D-20 reason literal).
+   - A modal MsgBox appears (off-worker via `SetTimer(...,-1)`) titled
+     `WinMouse — Step Failed` with body containing `Step 1
+     (type=image) failed.` + `Reason: not_found` + the resolved
+     template path + tolerance + region + match count + wait timeout
+     (per D-20 payload).
+4. **Verify NO best-guess click was emitted** — the cursor stays where
+   it was before the trigger (move the cursor to a known position
+   BEFORE pressing the trigger; verify it has NOT moved to a different
+   position after the failure). Record Y/N.
+5. Dismiss the MsgBox.
+6. Verify NO stuck modifier (physical `x` = `x`). Record Y/N.
+7. Verify single-flight cleared: press SC-9a-bind once more — completes
+   normally. Record Y/N.
+
+**PASS** = step fails with the not_found reason; tray tooltip and
+MsgBox both appear; NO click was emitted at any location; no stuck
+modifier; next trigger fires. Any miss = FAIL — **the "wrong click is
+worse than no click" invariant is broken** (CLAUDE.md / PROJECT.md
+Reliability constraint; D-02 / D-03).
+
+### SC-9c — IMG-03 ambiguity abort (two identical regions present)
+
+1. Arrange two on-screen instances of the SC-9c template (e.g. open
+   two Notepad windows with the same title pixel pattern; open two
+   toolbars containing the same icon).
+2. Press the SC-9c-bind trigger ONCE.
+3. **Observe** the step FAIL with reason `ambiguous` (or similar) in
+   the tray tooltip + MsgBox payload (D-20).
+4. **Verify NO best-guess click was emitted** — neither instance was
+   clicked (the cursor stays at its pre-trigger position).
+5. Verify NO stuck modifier; verify next trigger fires (SC-9a-bind).
+
+**PASS** = step fails with the `ambiguous` reason; NO click emitted;
+no stuck modifier; next trigger fires. Any miss = FAIL — D-03
+ambiguity guard broken (the 0.05 margin + runner-up proxy check).
+
+### SC-9d — IMG-03 + IMG-04 tolerance + region restriction
+
+1. Arrange the application/window whose UI element is in
+   `sc9d-target.png` ENTIRELY within the top-left 960×540 quadrant of
+   your primary display. (If your display is 1920×1080, that is the
+   top-left quadrant; for other resolutions, adjust the region in
+   SC-9d-bind accordingly.)
+2. Press the SC-9d-bind trigger ONCE.
+3. **Observe** the cursor land on the template anchor and a click fire
+   — even at the looser 0.01 tolerance.
+4. Move the target outside the configured region (e.g. drag the
+   window to the bottom-right quadrant).
+5. Press the SC-9d-bind trigger again.
+6. **Observe** the step FAIL with reason `not_found` — the matcher
+   does NOT find the template outside the configured region (region
+   restriction enforced).
+7. Verify NO best-guess click; verify next trigger (SC-9a-bind) fires.
+
+**PASS** = inside-region match succeeds with looser tolerance;
+outside-region match fails fast with `not_found`; no best-guess click;
+no stuck modifier; next trigger fires. Any miss = FAIL (likely cause:
+region X/Y/W/H validator wrong, OR region not passed to FindText as
+x1/y1/x2/y2 correctly per D-10; OR the operator's region coordinates
+don't match the target's actual position).
+
+### SC-9e — IMG-05 wait-for-appearance + panic responsiveness (≤ 50 ms)
+
+Run this sub-test in two variants.
+
+**Variant A — appearance succeeds:**
+
+1. Make sure the application/window whose UI element is in
+   `sc9e-target.png` is NOT currently visible.
+2. Press the SC-9e-bind trigger (Ctrl+Alt+L) — this enters the 5000 ms
+   wait-for-appearance.
+3. **Within the 5-second window**, bring the target on screen
+   (un-minimize the window, switch to the right desktop, click the
+   tab that surfaces the element).
+4. **Observe** the cursor jump to the template anchor and a click
+   fire (the wait detected the appearance and matched on the first
+   confident hit).
+5. Verify NO stuck modifier; verify next trigger fires.
+
+**Variant B — panic during wait, ≤ 50 ms abort:**
+
+1. Make sure the target is NOT visible AND will NOT become visible
+   during the wait.
+2. Press the SC-9e-bind trigger. (Nothing visible happens during the
+   wait — that is the point: it is interruptible time, not a
+   synthetic stall.)
+3. **Within the first ~500 ms** of the wait (well before the natural
+   5000 ms expiry), press the global panic key (Pause / CtrlBreak).
+4. Verify abort is felt as **immediate** — the operator's subjective
+   measure is "the wait stopped within ~50 ms; it did not feel like
+   it waited a noticeable fraction of a second after the panic press."
+   Record Y/N + a free-text "felt:" note.
+5. **Verify NO MsgBox appears** for the image failure (D-19 Tier-2
+   suppression when the abort was panic-driven — operator already
+   intentionally disarming). The tray tooltip may still update; the
+   MsgBox does not.
+6. Verify NO stuck modifier; verify next trigger fires.
+
+**PASS** = Variant A: appearance triggers a click within the wait
+window. Variant B: abort felt ≤ 50 ms (D-18); no MsgBox during panic;
+no stuck modifier; next trigger fires. Any miss = FAIL (likely cause:
+the outer 250 ms poll cadence / inner 10 ms Sleep chunk loop wrong
+— D-16 / D-18 signature; `break 2` not exiting both loops; Tier-2
+MsgBox not suppressed on panic — Open Question 2 / RESEARCH §5).
+
+### SC-9f — ACT-02 capture round-trip (cursor lands at captured X,Y)
+
+1. Position the cursor over a deliberately-chosen on-screen point at
+   a known target (e.g. a specific menu item; the center of an
+   application's main button; a corner of a toolbar element).
+2. Press `Ctrl+Shift+NumpadDot` (with NumLock ON) — the capture key.
+3. **Observe** a modal MsgBox titled `WinMouse — Capture` with body
+   `Captured: X=<int> Y=<int>` plus the copy-instructions hint. Record
+   the X,Y values verbatim.
+4. Dismiss the MsgBox.
+5. Toggle NumLock OFF and re-test: press `Ctrl+Shift+NumpadDel` (the
+   NumLock-OFF alias for NumpadDot per TRIG-03 dual-family). Verify
+   the capture MsgBox appears again (this verifies the dual-family
+   registration — both names fire the same handler).
+6. Dismiss the MsgBox.
+7. Edit `winmouse.config.json` (beside `WinMouse.exe`) to add a
+   click-step binding using the captured X,Y:
+   ```json
+   {"name":"sc9f-test","mod":"^!","key":"F12",
+    "steps":[{"type":"click","button":"left","count":1,
+              "x":<captured X>,"y":<captured Y>}]}
+   ```
+   Restart WinMouse.
+8. Position a known visible target at the captured X,Y (the same
+   point you captured in step 1). Press Ctrl+Alt+F12 (or whatever
+   combo you used).
+9. **Verify** the cursor lands at the captured X,Y and a left click
+   fires there (the captured coordinate is in the SAME virtual-desktop
+   coord space as `InjectMouseMove` — D-10).
+10. Verify NO MsgBox + NO capture behavior fires while the binding is
+    running (D-28 — capture is no-op during single-flight). Press the
+    capture key DURING the SC-9f click-step binding (if you can —
+    requires a longer-running multi-step binding for the timing
+    window). Record what happens.
+11. Verify NO stuck modifier; verify next trigger fires.
+
+**PASS** = capture MsgBox appears for BOTH NumpadDot AND NumpadDel
+combos (dual-family); captured X,Y pasted into a click step lands the
+cursor at the SAME on-screen point + a click fires; capture key is
+no-op during a running sequence (D-28). Any miss = FAIL (likely cause:
+CoordMode mismatch — D-14 / Phase-3 line 1055 not in effect; OR
+capture writes the wrong values; OR D-28 single-flight guard missing
+from CaptureCoord).
+
+---
+
 ## Diagnostic — LowLevelHooksTimeout (completeness only)
 
 30. **Optional / completeness:** on the target, open a Command Prompt and run
@@ -884,6 +1150,58 @@ SC-8b (wait abort ≤ 50 ms)      [ ] PASS [ ] FAIL
 SC-8c (click-loop abort ≤ 25 ms) [ ] PASS [ ] FAIL
 SC-8d (malformed-step reject)   [ ] PASS [ ] FAIL
 Phase-4 Overall:                [ ] PASS [ ] FAIL   Notes: ____________________________
+
+-- SC-9a: IMG-01 happy path (image template found + clicked) --
+Cursor jumped to template anchor and click fired?                  [ ] Y [ ] N
+After sequence, physical `x` arrived as plain `x` (no stuck modifier)? [ ] Y [ ] N
+Second trigger fired the same match-and-click (single-flight cleared)? [ ] Y [ ] N
+
+-- SC-9b: IMG-02 not-found abort (no best-guess click) --
+Tray tooltip changed to "step 1 failed (not_found)"?                [ ] Y [ ] N
+MsgBox appeared with title "WinMouse — Step Failed" + Reason: not_found? [ ] Y [ ] N
+  Transcribed MsgBox body (free text):                              ____________________
+NO best-guess click was emitted (cursor stayed at pre-trigger position)? [ ] Y [ ] N
+Physical `x` arrived as plain `x` after dismiss?                    [ ] Y [ ] N
+Next trigger (SC-9a-bind) fired normally (single-flight cleared)?   [ ] Y [ ] N
+
+-- SC-9c: IMG-03 ambiguity abort (two identical regions present) --
+Step failed with reason "ambiguous"?                                [ ] Y [ ] N
+NO click was emitted at either match location?                      [ ] Y [ ] N
+Physical `x` arrived as plain `x` after dismiss?                    [ ] Y [ ] N
+Next trigger (SC-9a-bind) fired normally (single-flight cleared)?   [ ] Y [ ] N
+
+-- SC-9d: IMG-03 + IMG-04 tolerance + region restriction --
+Inside-region match succeeded at looser tolerance (0.01)?           [ ] Y [ ] N
+Outside-region match failed with reason "not_found"?                [ ] Y [ ] N
+NO best-guess click was emitted on the outside-region case?         [ ] Y [ ] N
+Physical `x` arrived as plain `x` after both runs?                  [ ] Y [ ] N
+Next trigger (SC-9a-bind) fired normally?                           [ ] Y [ ] N
+
+-- SC-9e: IMG-05 wait-for-appearance + panic responsiveness (≤ 50 ms) --
+Variant A — appearance mid-wait succeeded (cursor + click landed)?  [ ] Y [ ] N
+Variant B — panic during wait felt immediate (≤ 50 ms per D-18)?    [ ] Y [ ] N
+  Felt note (free text):                                            ____________________
+Variant B — Tier-2 MsgBox SUPPRESSED during panic (D-19 / Open Q2)? [ ] Y [ ] N
+Physical `x` arrived as plain `x` after both variants?              [ ] Y [ ] N
+Next trigger (SC-9a-bind) fired normally?                           [ ] Y [ ] N
+
+-- SC-9f: ACT-02 capture round-trip --
+Capture MsgBox appeared for Ctrl+Shift+NumpadDot (NumLock ON)?      [ ] Y [ ] N
+  Captured X,Y values (transcribe):                                  X = ______  Y = ______
+Capture MsgBox appeared for Ctrl+Shift+NumpadDel (NumLock OFF alias)? [ ] Y [ ] N
+Click step using captured X,Y landed cursor at SAME on-screen point? [ ] Y [ ] N
+Capture key was no-op during a running sequence (D-28 single-flight)? [ ] Y [ ] N
+Physical `x` arrived as plain `x` after all runs?                   [ ] Y [ ] N
+Next trigger (SC-9a-bind) fired normally?                           [ ] Y [ ] N
+
+-- OVERALL Phase 5 behavioral result (SC-9 a-f) --
+SC-9a (IMG-01 happy path)            [ ] PASS [ ] FAIL
+SC-9b (IMG-02 not-found abort)       [ ] PASS [ ] FAIL
+SC-9c (IMG-03 ambiguity abort)       [ ] PASS [ ] FAIL
+SC-9d (IMG-03 + IMG-04 tol + region) [ ] PASS [ ] FAIL
+SC-9e (IMG-05 wait + panic ≤ 50 ms)  [ ] PASS [ ] FAIL
+SC-9f (ACT-02 capture round-trip)    [ ] PASS [ ] FAIL
+Phase-5 Overall:                     [ ] PASS [ ] FAIL   Notes: ____________________________
 ```
 
 ---
@@ -909,3 +1227,15 @@ returned, Phase 4 behavioral verification stays **`human_needed`**. A green
 `scripts/check-foundation.sh` (incl. the new Phase-4 checks 31-37) is the
 source contract only; it is **not** the Phase-4 gate (04-RESEARCH.md
 Pitfall 5).
+
+The SAME hard-gate discipline applies to Phase 5: returning the filled
+SC-9 a-f template is what allows the Phase-5 behavioral gate to clear.
+Until it is returned, Phase 5 behavioral verification stays
+**`human_needed`**. A green `scripts/check-foundation.sh` (incl. the
+new Phase-5 checks 38-46) is the source contract only; it is **not**
+the Phase-5 gate (05-RESEARCH.md Pitfall 8). The Phase-5 invariants
+SC-9b (not-found abort) and SC-9c (ambiguity abort) are the
+highest-priority — a FAIL on either is the "wrong click is worse than
+no click" invariant breaking, which blocks shipping image-click
+regardless of how SC-9a/d/e/f score (CLAUDE.md / PROJECT.md
+Reliability constraint).

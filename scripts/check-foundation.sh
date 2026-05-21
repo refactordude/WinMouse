@@ -46,6 +46,7 @@ set -euo pipefail
 MAIN="src/WinMouse.ahk"
 BUILD="build.bat"
 CJSON="lib/cJson.ahk"
+FINDTEXT="lib/FindText.ahk"
 PROTO="docs/PHASE1-TEST-PROTOCOL.md"
 
 fails=0
@@ -92,6 +93,17 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # this file has been finalized to fail(); a missing/violating Phase-4
 # token now increments `fails` and forces exit 1.
 
+# Phase-5 (Image-Click & Capture) check legitimately RED until the source-
+# writing wave lands (Plan 05-02 turns 38-46 green, Plan 05-03 finalizes them
+# by flipping p5red() -> fail() AND REMOVING the p5_red mechanism, exactly
+# like Plan 04-03 removed p4_red / Plan 03-03 removed p3_red / Plan 02.1-03
+# removed p21_red / Plan 02-03 removed p2_red). Counted SEPARATELY in p5_red
+# so it does NOT regress the Phase-1/2/2.1/3/4 green exit (mirrors the
+# historical p2_red / p21_red / p3_red / p4_red wave-deferral mechanism;
+# same discipline, new counter for the new phase).
+p5_red=0
+p5red() { printf '  RED   %s\n' "$1"; p5_red=$((p5_red + 1)); }
+
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
 echo " Substitutes for an unavailable AHK v2 linter on the Linux box."
@@ -118,6 +130,18 @@ echo " remaining for ANY phase. SC-8 a-d (ACT-01 + ACT-03 + ACT-05 +"
 echo " D-16 malformed-step rejection) behavior stays human_needed via"
 echo " the SC-8 section in docs/PHASE2-TEST-PROTOCOL.md (extended in"
 echo " place)."
+echo " WAVE 0 Phase-5 substrate: Plan 05-01 introduces checks 38-46 as"
+echo " EXPECTED-RED via a NEW p5_red counter (mirrors the historical"
+echo " p2_red / p21_red / p3_red / p4_red wave-deferral mechanism"
+echo " Plan 02-03 / 02.1-03 / 03-03 / 04-03 finalized). p5_red does NOT"
+echo " enter the exit-0 gate ([ fails -eq 0 ] && [ expected_red -eq 0 ])."
+echo " Plan 05-02 turns 38-46 green by landing the Phase-5 dispatcher"
+echo " (DispatchImage + ValidateImageFields + CaptureCoord +"
+echo " ReportStepFailure) + the new #Include lib/FindText.ahk; Plan 05-03"
+echo " finalizes them to MUST-PASS and REMOVES the p5_red mechanism"
+echo " (no remaining wave-deferral for ANY phase). SC-9 a-f (ACT-02 +"
+echo " IMG-01..05 + STEP-04) behavior stays human_needed via the SC-9"
+echo " section in docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
 echo "============================================================"
 
 # --- 1. cJson vendored single-file (this plan, Wave 0) ----------------------
@@ -1174,6 +1198,362 @@ else
     fail "37. \$MAIN absent for D-13 envelope scan (MUST-PASS as of Plan 04-03 — Phase-4 source delivered)"
 fi
 
+# ===========================================================================
+#  PHASE 5 (Image-Click & Capture) static checks 38-46 -- 05-VALIDATION.md / 05-RESEARCH.md
+# ----------------------------------------------------------------------------
+#  EXPECTED-RED until Plan 05-02 source lands (Plan 05-03 finalizes 38-46
+#  to MUST-PASS, mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 /
+#  Plan 03-03 26-30 / Plan 04-03 31-37 finalize). Counted in p5_red (NOT
+#  expected_red, NOT fails) so a pre-source run still exits 0 on the
+#  Phase-1/2/2.1/3/4 contract. Anchored to EXECUTABLE AHK lines (and one
+#  file/md5 anchor for lib/FindText.ahk in check 39), never prose (Phase 0
+#  anchoring lesson).
+#
+#  Locked invariants this block MUST preserve:
+#    * checks 13/15/17/25 BYTE-IDENTICAL (Phase-2 + Phase-1 byte-freeze)
+#    * checks 26-30 BYTE-IDENTICAL (Phase-3 contract preserved)
+#    * checks 31-37 BYTE-IDENTICAL (Phase-4 contract preserved)
+#    * Phase-4 dispatcher cluster helpers (DispatchClick / DispatchType
+#      [via case "type": InjectText] / DispatchWait / MouseBtnName) keep
+#      their Plan-04-02 signatures (asserted by check 46; Phase 5 only
+#      INSERTS DispatchImage alongside)
+#    * One additional #Include (lib/FindText.ahk) lands BELOW the Phase-1
+#      byte-frozen region (md5 9268f2bf9db99dc28534cb4b6dc83a7d carries
+#      forward via the EXISTING check 25); total #Include count becomes 2
+#    * Phase-2 hook handler bodies (TriggerHandler / TriggerUpHandler /
+#      PanicHandler) token-clean (check 17 + 25 + 30 enforce; Phase-5
+#      DispatchImage / CaptureCoord / ReportStepFailure all live in
+#      off-hook code -- worker pseudo-thread or Hotkey-callback context)
+#    * Phase-3 region byte-stable -- Phase 5 CALLS InjectMouseMove +
+#      InjectMouseButton / does NOT modify
+#
+#  Locked decisions D-01 / D-02 / D-03 / D-04 / D-06 / D-07 / D-08 / D-09 /
+#  D-10 / D-12 / D-13 / D-14 / D-16 / D-17 / D-18 / D-19 / D-20 / D-23 / D-24
+#  anchor every check to a verbatim executable AHK line shape Plan 05-02
+#  commits to:
+#    38 -> D-23 #Include count == 2 (cJson + FindText) + both literal paths
+#    39 -> D-23 lib/FindText.ahk exists + md5 freeze (Phase-1 md5-freeze
+#          pattern mirror; locks vendored byte-blob across downstream phases)
+#    40 -> D-08 DispatchImage defined + `case "image":` in DispatchStep switch
+#    41 -> D-12 ValidateStep `case "image":` arm + ValidateImageFields
+#          probes (path String + FileExist + tolerance range + region.x/y/w/h
+#          Integer + wait_ms Integer >= 0 + anchor (center|topleft))
+#    42 -> D-13 CaptureCoord defined + registered via TWO Hotkey() calls
+#          (NumpadDot + NumpadDel dual-family; TRIG-03 alias) with "I1"
+#          InputLevel on BOTH lines
+#    43 -> D-19 Tier-1 tray tooltip site: A_IconTip := referenced from a
+#          ReportStepFailure helper (or inline at the call site)
+#    44 -> D-16 DispatchImage wait-loop signature: A_TickCount + Sleep( +
+#          if (State.Abort) + FindText( all present in body (the nested-
+#          loop chunked-poll signature)
+#    45 -> D-03 ambiguity-margin 0.05 literal + a runner-up / multi-hit
+#          count check (FindText has no per-hit similarity score; the
+#          guard uses ok.Length >= 2 OR a hit-array length comparison
+#          proxy per RESEARCH Pitfall 2)
+#    46 -> D-24 / D-08 byte-stable Phase-4 dispatcher cluster envelope
+#          (existing DispatchClick / DispatchWait / MouseBtnName function
+#          signatures retain their Plan-04-02 shapes; Phase 5 only ADDS
+#          DispatchImage, never modifies the Phase-4 helpers)
+# ===========================================================================
+echo "------------------------------------------------------------"
+echo " PHASE 5 (Image-Click & Capture) checks 38-46 -- EXPECTED-RED until"
+echo " the source-writing wave lands (Plan 05-02 emits the Phase-5"
+echo " DispatchImage + ValidateImageFields + CaptureCoord +"
+echo " ReportStepFailure + the case \"image\": arms in DispatchStep and"
+echo " ValidateStep + the new #Include lib/FindText.ahk; Plan 05-03"
+echo " finalizes 38-46 to MUST-PASS). Static green is NOT the Phase-5"
+echo " gate -- SC-9 a-f behavior is human_needed via SC-9 in"
+echo " docs/PHASE2-TEST-PROTOCOL.md (extended in place; ACT-02 capture"
+echo " round-trip + IMG-01 happy path + IMG-02 not-found abort + IMG-03"
+echo " ambiguity abort + IMG-03+IMG-04 tolerance+region + IMG-05 wait-"
+echo " for-appearance + panic mid-wait + STEP-04 failure surface)."
+
+# --- 38. D-23 #Include count is 2 (cJson + FindText); both literal paths
+#         anchored to lib/cJson.ahk and lib/FindText.ahk respectively.
+#         Rule-1-tightened beyond a bare count: require BOTH literal include
+#         paths to appear in $MAIN so a hypothetical second include of cJson
+#         (count==2 but no FindText) cannot accidentally PASS. -----------
+if [ -f "$MAIN" ]; then
+    inc_count=$(grep -cE '^[[:space:]]*#Include[[:space:]]' "$MAIN" || true)
+    inc_cjson=0
+    inc_findtext=0
+    grep -qE '^[[:space:]]*#Include[[:space:]].*lib[/\\]cJson\.ahk' "$MAIN" && inc_cjson=1
+    grep -qE '^[[:space:]]*#Include[[:space:]].*lib[/\\]FindText\.ahk' "$MAIN" && inc_findtext=1
+    if [ "$inc_count" = "2" ] && [ "$inc_cjson" = 1 ] && [ "$inc_findtext" = 1 ]; then
+        pass "38. D-23 #Include count == 2 (cJson + FindText); both literal paths anchored (single-exe single-#Include-per-vendored-lib discipline; the ONLY new include in Phase 5)"
+    else
+        p5red "38. D-23 #Include shape wrong (EXPECTED-RED until Plan 05-02; got inc_count=$inc_count inc_cjson=$inc_cjson inc_findtext=$inc_findtext; expect exactly 2 includes, BOTH lib/cJson.ahk AND lib/FindText.ahk paths)"
+    fi
+else
+    p5red "38. \$MAIN absent for D-23 #Include count scan (EXPECTED-RED until Plan 05-02)"
+fi
+
+# --- 39. D-23 lib/FindText.ahk vendored verbatim (Plan 05-01 Task 1) +
+#         md5 freeze. Mirrors the Phase-1 md5 freeze pattern (check 25) +
+#         the lib/cJson.ahk version-pin check (check 1). The expected
+#         md5 was captured at vendor time (Plan 05-01 Task 1) and is
+#         embedded as a literal here. A future re-vendor (tag bump) must
+#         update this literal alongside the provenance header. ---------
+FINDTEXT_MD5_EXPECTED='1ae0054b50a11cc9c0e5e939dab6a21c'
+if [ -f "$FINDTEXT" ]; then
+    findtext_actual=$(md5sum "$FINDTEXT" | awk '{print $1}')
+    if [ "$findtext_actual" = "$FINDTEXT_MD5_EXPECTED" ]; then
+        pass "39. lib/FindText.ahk md5 = $FINDTEXT_MD5_EXPECTED (vendored v2-branch >= v9.7 verbatim, D-01 / D-23; provenance header on top, never edited locally)"
+    else
+        p5red "39. lib/FindText.ahk md5 drift (EXPECTED-RED until Plan 05-02 if pre-vendor; otherwise a HARD violation -- expected $FINDTEXT_MD5_EXPECTED got $findtext_actual; D-23 forbids local edits; re-vendor by deliberate tag bump only)"
+    fi
+else
+    p5red "39. lib/FindText.ahk MISSING (EXPECTED-RED until Plan 05-01 Task 1; D-01 requires v2 branch v9.7+ vendored)"
+fi
+
+# --- 40. D-08 DispatchImage defined AND `case "image":` arm present in
+#         the DispatchStep switch. Anchor: function header for DispatchImage
+#         AND the literal `case "image":` token in source. -----------------
+if [ -f "$MAIN" ]; then
+    di_def=0
+    image_case=0
+    grep -qE '^[[:space:]]*DispatchImage\([^)]*\)[[:space:]]*\{' "$MAIN" && di_def=1
+    grep -qE 'case[[:space:]]+"image"[[:space:]]*:' "$MAIN" && image_case=1
+    if [ "$di_def" = 1 ] && [ "$image_case" = 1 ]; then
+        pass "40. D-08 DispatchImage defined + case \"image\": arm present in DispatchStep switch (Phase-5 dispatcher landing alongside Phase-4 helpers; D-08 chokepoint discipline)"
+    else
+        p5red "40. D-08 DispatchImage / case \"image\": missing (EXPECTED-RED until Plan 05-02; got di_def=$di_def image_case=$image_case; Phase-5 dispatcher MUST be a single new helper alongside Phase-4 DispatchClick/DispatchType/DispatchWait/MouseBtnName)"
+    fi
+else
+    p5red "40. \$MAIN absent for D-08 DispatchImage scan (EXPECTED-RED until Plan 05-02)"
+fi
+
+# --- 41. D-12 ValidateStep `case "image":` arm AND ValidateImageFields
+#         probes for path/tolerance/region/wait_ms/anchor. The arm must
+#         live inside the ValidateStep switch (extends Phase-4 D-16); the
+#         field probes can be in a separate ValidateImageFields helper OR
+#         inline. We assert BOTH:
+#           (a) ValidateImageFields function header OR a `case "image":`
+#               arm inside ValidateStep body that calls it
+#           (b) the per-field probe tokens FileExist( + (`is Float` or
+#               `is Integer` for tolerance) + `region[` Integer probes +
+#               `wait_ms` Integer + `"center"`/"topleft"` anchor compare
+#         all appear in source. ---------------------------------------
+if [ -f "$MAIN" ]; then
+    vif_def=0
+    vif_called=0
+    file_exist_ok=0
+    tol_check=0
+    region_check=0
+    waitms_check=0
+    anchor_check=0
+    grep -qE '^[[:space:]]*ValidateImageFields\([^)]*\)[[:space:]]*\{' "$MAIN" && vif_def=1
+    grep -qE 'ValidateImageFields\(' "$MAIN" && vif_called=1
+    grep -qE 'FileExist\(' "$MAIN" && file_exist_ok=1
+    grep -qE '(is[[:space:]]+Float|is[[:space:]]+Integer)' "$MAIN" && tol_check=1
+    grep -qE 'region\["[xywh]"\]|"region\.[xywh]"' "$MAIN" && region_check=1
+    grep -qE 'wait_ms' "$MAIN" && waitms_check=1
+    grep -qE '"center"|"topleft"' "$MAIN" && anchor_check=1
+    if [ "$vif_def" = 1 ] && [ "$vif_called" = 1 ] \
+       && [ "$file_exist_ok" = 1 ] && [ "$tol_check" = 1 ] \
+       && [ "$region_check" = 1 ] && [ "$waitms_check" = 1 ] \
+       && [ "$anchor_check" = 1 ]; then
+        pass "41. D-12 ValidateImageFields defined + called + probes path/FileExist + tolerance is Float|Integer + region[xywh] + wait_ms + anchor center/topleft (V5 ASVS L1 input validation; folded into existing Phase-2.1 bad .= aggregation)"
+    else
+        p5red "41. D-12 ValidateImageFields incomplete (EXPECTED-RED until Plan 05-02; vif_def=$vif_def vif_called=$vif_called FileExist=$file_exist_ok tol=$tol_check region=$region_check wait_ms=$waitms_check anchor=$anchor_check; the validator MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path)"
+    fi
+else
+    p5red "41. \$MAIN absent for D-12 ValidateImageFields scan (EXPECTED-RED until Plan 05-02)"
+fi
+
+# --- 42. D-13 CaptureCoord defined AND registered via TWO Hotkey() calls
+#         (NumpadDot + NumpadDel dual-family TRIG-03 alias) with "I1"
+#         InputLevel on BOTH registrations. Anchors:
+#           (a) CaptureCoord function header
+#           (b) Hotkey "$^+NumpadDot", CaptureCoord, "I1"  literal
+#           (c) Hotkey "$^+NumpadDel", CaptureCoord, "I1"  literal
+#         The Ctrl+Shift+ modifier ($^+) is the locked Phase-2.1
+#         >=1-mod-rule-compliant + universal-anti-clobber choice (D-13). --
+if [ -f "$MAIN" ]; then
+    cc_def=0
+    hk_dot=0
+    hk_del=0
+    grep -qE '^[[:space:]]*CaptureCoord\([^)]*\)[[:space:]]*\{' "$MAIN" && cc_def=1
+    grep -qE 'Hotkey[[:space:]]+"\$\^\+NumpadDot"[[:space:]]*,[[:space:]]*CaptureCoord[[:space:]]*,[[:space:]]*"I1"' "$MAIN" && hk_dot=1
+    grep -qE 'Hotkey[[:space:]]+"\$\^\+NumpadDel"[[:space:]]*,[[:space:]]*CaptureCoord[[:space:]]*,[[:space:]]*"I1"' "$MAIN" && hk_del=1
+    if [ "$cc_def" = 1 ] && [ "$hk_dot" = 1 ] && [ "$hk_del" = 1 ]; then
+        pass "42. D-13 CaptureCoord defined + registered to BOTH NumpadDot AND NumpadDel (TRIG-03 dual-family) with \"I1\" InputLevel on both (Phase-3 sentinel discipline; ACT-02 coordinate-capture affordance)"
+    else
+        p5red "42. D-13 CaptureCoord registration incomplete (EXPECTED-RED until Plan 05-02; cc_def=$cc_def hk_dot=$hk_dot hk_del=$hk_del; ACT-02 requires Ctrl+Shift+NumpadDot AND its NumLock-OFF alias NumpadDel both registered with \"I1\" sentinel)"
+    fi
+else
+    p5red "42. \$MAIN absent for D-13 CaptureCoord scan (EXPECTED-RED until Plan 05-02)"
+fi
+
+# --- 43. D-19 Tier-1 tray tooltip change site: `A_IconTip :=` referenced
+#         from a ReportStepFailure helper (or inline). Anchor: BOTH the
+#         A_IconTip assignment token AND the SetTimer(...,-1) one-shot
+#         off-thread MsgBox pattern (D-19 two-tier failure surface) must
+#         appear in source. ReportStepFailure function header preferred
+#         but not required (Claude's discretion on helper vs inline). --
+if [ -f "$MAIN" ]; then
+    icon_tip=0
+    one_shot_timer=0
+    report_helper=0
+    grep -qE 'A_IconTip[[:space:]]*:=' "$MAIN" && icon_tip=1
+    grep -qE 'SetTimer\([^,]+,[[:space:]]*-1[[:space:]]*\)' "$MAIN" && one_shot_timer=1
+    grep -qE 'ReportStepFailure' "$MAIN" && report_helper=1
+    if [ "$icon_tip" = 1 ] && [ "$one_shot_timer" = 1 ] && [ "$report_helper" = 1 ]; then
+        pass "43. D-19 STEP-04 two-tier failure surface: A_IconTip := (Tier 1 tray tooltip) + SetTimer(...,-1) one-shot (Tier 2 queued off-worker MsgBox) + ReportStepFailure helper referenced (operator-visible 'which step failed and why')"
+    else
+        p5red "43. D-19 STEP-04 failure surface incomplete (EXPECTED-RED until Plan 05-02; A_IconTip=$icon_tip SetTimer(...,-1)=$one_shot_timer ReportStepFailure=$report_helper)"
+    fi
+else
+    p5red "43. \$MAIN absent for D-19 STEP-04 scan (EXPECTED-RED until Plan 05-02)"
+fi
+
+# --- 44. D-16 / D-18 DispatchImage wait-loop signature: ALL of
+#           A_TickCount    (deadline reference; outer cadence)
+#           Sleep(         (chunked sleep, paren form; D-06 100 Hz poll)
+#           if (State.Abort)   (intra-wait abort poll AND outer-loop abort)
+#           FindText(      (the actual search call inside the loop)
+#         present in source. Extract the DispatchImage body via the
+#         check-17/25/37 sanitize+brace-walk awk; assert each token. ----
+if [ -f "$MAIN" ]; then
+    di_start=$(grep -nE '^[[:space:]]*DispatchImage\([^)]*\)[[:space:]]*\{' "$MAIN" | head -1 | cut -d: -f1 || true)
+    if [ -n "$di_start" ]; then
+        di_body=$(awk -v s="$di_start" '
+            function sanitize(line) {
+                gsub(/"[^"]*"/, "\"\"", line)
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            {
+                if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print c
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
+        sig_ok=1
+        for tok in 'A_TickCount' \
+                   'Sleep\(' \
+                   'if[[:space:]]*\([[:space:]]*State\.Abort' \
+                   'FindText\('; do
+            if ! printf '%s\n' "$di_body" | grep -qE "$tok"; then
+                sig_ok=0
+                break
+            fi
+        done
+        if [ "$sig_ok" = 1 ]; then
+            pass "44. D-16 / D-18 DispatchImage chunked-poll wait-loop signature: A_TickCount + Sleep( + if (State.Abort) + FindText( all present in body (panic-responsive 100 Hz poll inside 250 ms outer cadence; SC-9e <=50 ms abort latency)"
+        else
+            p5red "44. D-16 / D-18 DispatchImage wait-loop signature incomplete (EXPECTED-RED until Plan 05-02; one of A_TickCount / Sleep( / if (State.Abort) / FindText( MISSING from DispatchImage body)"
+        fi
+    else
+        p5red "44. DispatchImage() definition not found (EXPECTED-RED until Plan 05-02; D-16 wait-loop scan needs DispatchImage to exist)"
+    fi
+else
+    p5red "44. \$MAIN absent for D-16 wait-loop scan (EXPECTED-RED until Plan 05-02)"
+fi
+
+# --- 45. D-03 ambiguity-margin guard: DispatchImage body contains the
+#         literal `0.05` ambiguity-margin token AND a runner-up / multi-hit
+#         check (FindText has no per-hit similarity score field per
+#         RESEARCH Pitfall 2; the guard uses ok.Length >= 2 OR a
+#         hit-array length comparison proxy). The `0.05` literal is
+#         preserved in source as a forward-compat constant even if the
+#         runner-up check is a count proxy (per the locked decision +
+#         RESEARCH Pitfall 2 explanation). -------------------------------
+if [ -f "$MAIN" ]; then
+    di_start=$(grep -nE '^[[:space:]]*DispatchImage\([^)]*\)[[:space:]]*\{' "$MAIN" | head -1 | cut -d: -f1 || true)
+    if [ -n "$di_start" ]; then
+        di_body=$(awk -v s="$di_start" '
+            function sanitize(line) {
+                gsub(/"[^"]*"/, "\"\"", line)
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            {
+                if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print c
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
+        margin_lit=0
+        runner_up=0
+        printf '%s\n' "$di_body" | grep -qE '0\.05' && margin_lit=1
+        printf '%s\n' "$di_body" | grep -qE '\.Length[[:space:]]*>=?[[:space:]]*2|ok\.Length' && runner_up=1
+        if [ "$margin_lit" = 1 ] && [ "$runner_up" = 1 ]; then
+            pass "45. D-03 ambiguity-margin guard: 0.05 literal AND runner-up / multi-hit count check both present in DispatchImage body (\"wrong click is worse than no click\" -- CLAUDE.md; SC-9c two-template ambiguity abort)"
+        else
+            p5red "45. D-03 ambiguity-margin guard incomplete (EXPECTED-RED until Plan 05-02; got 0.05_literal=$margin_lit runner_up_check=$runner_up; the locked 0.05 margin + a count-based runner-up proxy MUST both appear inside DispatchImage)"
+        fi
+    else
+        p5red "45. DispatchImage() definition not found (EXPECTED-RED until Plan 05-02; D-03 ambiguity scan needs DispatchImage to exist)"
+    fi
+else
+    p5red "45. \$MAIN absent for D-03 ambiguity-margin scan (EXPECTED-RED until Plan 05-02)"
+fi
+
+# --- 46. D-24 / D-08 byte-stable Phase-4 dispatcher cluster envelope.
+#         The existing Phase-4 helpers retain their Plan-04-02 signatures;
+#         Phase 5 only INSERTS DispatchImage alongside, never modifies the
+#         Phase-4 helpers. Anchor: extract each Phase-4 helper body and
+#         assert the locked Plan-04-02 tokens are present:
+#           DispatchClick body  -> InjectMouseMove(step["x"], step["y"])
+#                                  AND InjectMouseButton(MouseBtnName(step["button"])
+#                                  AND step["count"] == 2 ? "Double" : "Click"
+#           DispatchWait  body  -> target := A_TickCount + ms
+#                                  AND Sleep(remaining < 10 ? remaining : 10
+#                                  AND if (State.Abort)
+#           MouseBtnName body   -> "right"  ? "Right" AND "middle" ? "Middle"
+#         These are the EXACT Plan-04-02 byte-stable tokens; any Phase-5
+#         edit that modifies a Phase-4 helper trips this check. ----------
+if [ -f "$MAIN" ]; then
+    p4_env_ok=1
+    # DispatchClick body
+    dc_start=$(grep -nE '^[[:space:]]*DispatchClick\([^)]*\)[[:space:]]*\{' "$MAIN" | head -1 | cut -d: -f1 || true)
+    if [ -n "$dc_start" ]; then
+        dc_body=$(awk -v s="$dc_start" '
+            NR < s { next }
+            { if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit; n=gsub(/{/,"{"); m=gsub(/}/,"}"); depth+=n-m; print; if (started && depth<=0) exit; if (n>0) started=1 }
+        ' "$MAIN")
+        printf '%s\n' "$dc_body" | grep -qF 'InjectMouseMove(step["x"], step["y"])' || p4_env_ok=0
+        printf '%s\n' "$dc_body" | grep -qF 'InjectMouseButton(MouseBtnName(step["button"])' || p4_env_ok=0
+        printf '%s\n' "$dc_body" | grep -qE 'step\["count"\][[:space:]]*==[[:space:]]*2[[:space:]]*\?[[:space:]]*"Double"[[:space:]]*:[[:space:]]*"Click"' || p4_env_ok=0
+    else
+        p4_env_ok=0
+    fi
+    # DispatchWait body
+    dw_start=$(grep -nE '^[[:space:]]*DispatchWait\([^)]*\)[[:space:]]*\{' "$MAIN" | head -1 | cut -d: -f1 || true)
+    if [ -n "$dw_start" ]; then
+        dw_body=$(awk -v s="$dw_start" '
+            NR < s { next }
+            { if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit; n=gsub(/{/,"{"); m=gsub(/}/,"}"); depth+=n-m; print; if (started && depth<=0) exit; if (n>0) started=1 }
+        ' "$MAIN")
+        printf '%s\n' "$dw_body" | grep -qF 'target := A_TickCount + ms' || p4_env_ok=0
+        printf '%s\n' "$dw_body" | grep -qE 'Sleep\(remaining[[:space:]]*<[[:space:]]*10[[:space:]]*\?[[:space:]]*remaining[[:space:]]*:[[:space:]]*10\)' || p4_env_ok=0
+        printf '%s\n' "$dw_body" | grep -qE 'if[[:space:]]*\([[:space:]]*State\.Abort' || p4_env_ok=0
+    else
+        p4_env_ok=0
+    fi
+    # MouseBtnName fat-arrow shape
+    grep -qF '"right"  ? "Right"' "$MAIN" || p4_env_ok=0
+    grep -qF '"middle" ? "Middle"' "$MAIN" || p4_env_ok=0
+    if [ "$p4_env_ok" = 1 ]; then
+        pass "46. D-24 / D-08 byte-stable Phase-4 dispatcher cluster envelope: DispatchClick + DispatchWait + MouseBtnName retain Plan-04-02 signatures (Phase 5 only INSERTS DispatchImage alongside, never modifies the Phase-4 helpers)"
+    else
+        p5red "46. D-24 / D-08 Phase-4 dispatcher envelope tampered (EXPECTED-RED while Phase-5 source not yet landed could also legitimately trip if a Phase-4 byte-stable helper was inadvertently moved; investigate -- one of: DispatchClick two-call invariant / DispatchWait chunked-Sleep / MouseBtnName lowercase->title-case mapping anchor MISSING from its byte-stable Plan-04-02 shape)"
+    fi
+else
+    p5red "46. \$MAIN absent for Phase-4 dispatcher byte-stable envelope scan (EXPECTED-RED until Plan 05-02)"
+fi
+
 echo "------------------------------------------------------------"
 echo "Reminder: static green != on-target proof. Phase-1"
 echo "SC-1/SC-3/SC-4/SC-5 remain human_needed until the operator"
@@ -1205,6 +1585,13 @@ echo "by Plan 04-01) is REMOVED. SC-8 a-d (Phase-4 ACT-01 + ACT-03 +"
 echo "ACT-05 + D-16 step-shape load-time rejection) behavior stays"
 echo "human_needed via the SC-8 section in"
 echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
+echo "As of Plan 05-01 (the Phase-5 substrate wave) checks 38-46 are"
+echo "EXPECTED-RED via the NEW p5_red counter; Plan 05-02 turns them"
+echo "green; Plan 05-03 finalizes them and REMOVES p5_red (mirrors"
+echo "Phase 2-03 / 02.1-03 / 03-03 / 04-03 finalize). SC-9 a-f (Phase-5"
+echo "ACT-02 + IMG-01..05 + STEP-04) behavior stays human_needed via"
+echo "the SC-9 section in docs/PHASE2-TEST-PROTOCOL.md (extended in"
+echo "place)."
 # As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 / 04-03 nothing is
 # legitimately deferred for Phase 0/1/2/2.1/3/4: any remaining
 # `expected_red` RED is a genuinely-missing artifact (src/WinMouse.ahk /
@@ -1223,17 +1610,27 @@ if [ "$expected_red" -gt 0 ]; then
     echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
     echo "as of Plan 01-03/02-03/02.1-03/03-03/04-03; treating this as a hard failure."
 fi
+if [ "$p5_red" -gt 0 ]; then
+    echo "PHASE 5: $p5_red check(s) EXPECTED-RED (Phase-5 source not yet"
+    echo "written; Plan 05-02 turns 38-46 green; Plan 05-03 finalizes them"
+    echo "by flipping p5red() -> fail() AND removing the p5_red mechanism,"
+    echo "mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 / Plan 03-03"
+    echo "26-30 / Plan 04-03 31-37 finalize discipline). This is NOT a"
+    echo "failure -- p5_red does NOT enter the exit-0 gate (the gate stays"
+    echo "[ fails -eq 0 ] && [ expected_red -eq 0 ])."
+fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
     echo "RESULT: ALL static checks 1-37 PASS (Phase-1 + Phase-2 +"
-    echo "Phase-2.1 + Phase-3 + Phase-4 static contract met); there are"
-    echo "NO EXPECTED-RED checks remaining for ANY phase (the Phase-4"
-    echo "wave-deferral is finalized by Plan 04-03, mirroring the"
-    echo "Phase-1 8-9 / Phase-2 12-20 / Phase-2.1 21-25 / Phase-3 26-30"
-    echo "finalize); behavioral SCs stay human_needed -- NOT the gate."
-    echo "The Phase-2.1 behavioral gate is SC-6 (TRIG-05), the Phase-3"
-    echo "behavioral gate is SC-7 a-e (ACT-04 + SC-2/3/4), and the"
-    echo "Phase-4 behavioral gate is SC-8 a-d (ACT-01 + ACT-03 + ACT-05"
-    echo "+ D-16 step-shape load-time rejection) -- all in"
+    echo "Phase-2.1 + Phase-3 + Phase-4 static contract met); Phase-5"
+    echo "38-46 may be EXPECTED-RED via p5_red until Plan 05-02 lands"
+    echo "(p5_red does NOT enter the exit-0 gate; finalized by Plan"
+    echo "05-03 to mirror the Phase-1 8-9 / Phase-2 12-20 / Phase-2.1"
+    echo "21-25 / Phase-3 26-30 / Phase-4 31-37 finalize); behavioral"
+    echo "SCs stay human_needed -- NOT the gate. The Phase-2.1 behavioral"
+    echo "gate is SC-6 (TRIG-05), the Phase-3 behavioral gate is SC-7 a-e"
+    echo "(ACT-04 + SC-2/3/4), the Phase-4 behavioral gate is SC-8 a-d"
+    echo "(ACT-01 + ACT-03 + ACT-05 + D-16), and the Phase-5 behavioral"
+    echo "gate is SC-9 a-f (ACT-02 + IMG-01..05 + STEP-04) -- all in"
     echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
     exit 0
 else
