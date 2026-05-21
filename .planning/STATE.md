@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-05-21T11:50:46.579Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-05-21T12:00:58.559Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 17
-  completed_plans: 15
-  percent: 88
+  completed_plans: 16
+  percent: 94
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 ## Current Position
 
 Phase: 04 (sequence-engine) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-05-21
 
@@ -71,6 +71,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 03-input-injection P02 | 15 | 2 tasks | 1 files |
 | Phase 03-input-injection P03 | 25 | 2 tasks | 1 files |
 | Phase 04-sequence-engine P04-01 | 13min | 2 tasks | 2 files |
+| Phase 04 P02 | 5 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -106,6 +107,8 @@ Recent decisions affecting current work:
 - [Phase 03-input-injection]: Rule-1 auto-fix to check 29 (sanitize-then-grep false negative): the Plan 03-01 sanitize blanked the 'SendInput' token before grep, so an active raw DllCall('SendInput',...) silently PASSED. Fix replaces dual sanitize with comment-strip-only (preserve string contents, strip only ; line comments) so the grep can actually match. Discovered during F5 negative-fixture verification — exactly the bug the negative-fixture exercise (Task 2) exists to refute (T-03-03-02).
 - [Phase 03-input-injection]: Five off-tree negative-test fixtures (in /tmp, never committed) confirmed each Phase-3 check load-bearing in its bad direction: F1 (drop SendMode) -> check 26 FAIL; F2 (drop one I1 on line 627) -> check 27 FAIL; F3 (revert empty stub body) -> check 30 FAIL; F4 (blanket modifier-up Send) -> check 28 FAIL; F5 (uncomment raw DllCall) -> check 29 FAIL (post Rule-1 fix). Canonical src/WinMouse.ahk and scripts/check-foundation.sh byte-stable through the entire fixture lifecycle.
 - [Phase 04-sequence-engine]: Phase-4 wave-0 substrate: 7 forward-looking static checks 31-37 anchored to executable AHK tokens (D-01/05/08/11/12/13/16); NEW p4_red counter separate from fails/expected_red (does NOT enter exit-0 gate); SC-8 a-d extends docs/PHASE2-TEST-PROTOCOL.md IN PLACE per D-20 (no PHASE4-TEST-PROTOCOL.md created); checks 32 + 37 Rule-1-tightened to require Phase-4 dispatcher argument shape (step[...]) and DispatchStep( call inside WorkerTick body so all 7 are naturally RED pre-Plan-04-02 — preserves the plan's stated 7-RED verification gate
+- [Phase 04]: [Phase 04-sequence-engine]: Plan 04-02 lands Phase-4 source in src/WinMouse.ahk -- DispatchStep + DispatchClick + DispatchWait + MouseBtnName cluster between SetTimer Watchdog and Phase-3 banner; ValidateStep + ValidateClickFields adjacent to ClassifyAndValidate; step-shape validation loop inside RegisterTriggers per-binding try (D-16, ValueError folds into existing aggregated MsgBox); WorkerTick stub body replaced with for-step dispatcher (TriggerIndex lookup + D-17 defensive guard + D-12 pre-step abort gate + DispatchStep call). 37/37 PASS; Phase-1 md5 + Phase-3 region byte-stable.
+- [Phase 04]: [Phase 04-sequence-engine]: Rule-1 deviation -- brace single-line 'if (State.Abort) { break }' form used for the D-12 pre-step abort gate; the plan template's multi-line shape would fail check 35's awk anchor (walks back ONE non-blank-non-comment line from DispatchStep() requiring State.Abort match). Plan 04-02 explicitly lists the brace form as acceptable; semantically identical, AHK v2 idiomatic.
 
 ### Pending Todos
 
@@ -124,6 +127,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-21T11:50:46.557Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-05-21T12:00:58.535Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
