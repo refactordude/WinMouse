@@ -295,6 +295,38 @@ SaveConfig(path) {
 }
 
 ; ============================================================================
+;  PHASE 5 dependency  --  Vendored FindText library (compile-time #Include)
+; ----------------------------------------------------------------------------
+;  FindText v2 branch >= v9.7 single-file vendored at lib/FindText.ahk per
+;  D-01 / D-23. Provenance header + md5 freeze enforced by static gate
+;  check 39 (Phase-1 md5-freeze pattern mirror). Loads at compile time
+;  (Ahk2Exe-safe; no DLL, no runtime).
+;
+;  Phase-5 callers of FindText (DispatchImage) live in the Phase-4 dispatcher
+;  cluster below; this #Include must resolve BEFORE any caller (AHK v2
+;  hoists named function declarations, so call order is not strict -- but
+;  for human-readability the include lives near the top, mirroring the
+;  cJson #Include at line 133).
+; ============================================================================
+#Include %A_ScriptDir%\..\lib\FindText.ahk
+
+; ============================================================================
+;  PHASE 5 helper  --  IsAbsolutePath  (D-07 path-resolution discipline)
+; ----------------------------------------------------------------------------
+;  Drive-letter form (`C:\foo\bar.png`) OR UNC form (`\\server\share\bar.png`)
+;  is treated as absolute and used as-is by DispatchImage / ValidateImageFields;
+;  anything else is relative-to-A_ScriptDir (alongside WinMouse.exe). Shared
+;  between the load-time validator (ValidateImageFields) and the worker
+;  dispatcher (DispatchImage) so the resolved path matches byte-for-byte at
+;  load time and dispatch time.
+; ============================================================================
+IsAbsolutePath(p) {
+    ; D-07: drive-letter prefix OR UNC double-backslash prefix.
+    return (StrLen(p) >= 2 && SubStr(p, 2, 1) == ":")
+        || (StrLen(p) >= 2 && SubStr(p, 1, 2) == "\\")
+}
+
+; ============================================================================
 ;  PHASE 2  --  Hook Engine  (TRIG-01..04, SAFE-01)
 ; ----------------------------------------------------------------------------
 ;  Additive below the line-162 marker. The product spine: an AHK-native
@@ -581,13 +613,15 @@ ValidateStep(step, nm, idx) {
             if !(step.Has("ms") && step["ms"] is Integer && step["ms"] >= 0)
                 throw ValueError("binding '" nm "': step " idx
                     . " (wait) needs an integer 'ms' >= 0")
+        case "image":
+            ValidateImageFields(step, nm, idx)
         default:
-            ; D-02: reserved types beyond {click,type,wait} are Phase 5+
-            ; territory (Phase 5 will add "image"); reject here with a
-            ; diagnostic naming the unknown type so a hand-edited
-            ; forward-compat drift is caught at startup.
+            ; D-02 (Phase 5): admits {click,type,wait,image} as v1 types.
+            ; Reserved types beyond these are Phase 6+ territory; reject
+            ; here with a diagnostic naming the unknown type so a hand-
+            ; edited forward-compat drift is caught at startup.
             throw ValueError("binding '" nm "': step " idx
-                . " has unknown type '" t "' (v1 supports click/type/wait)")
+                . " has unknown type '" t "' (v1 supports click/type/wait/image)")
     }
 }
 
@@ -611,6 +645,98 @@ ValidateClickFields(step, nm, idx) {
     if !(step.Has("y") && step["y"] is Integer)
         throw ValueError("binding '" nm "': step " idx
             . " (click) needs integer 'y'")
+}
+
+; ----------------------------------------------------------------------
+;  ValidateImageFields -- Phase-5 image-step shape validator (D-12)
+; ----------------------------------------------------------------------
+;  Called from inside the EXISTING ValidateStep switch's `case "image":`
+;  arm (Phase 5 extends Phase 4 D-16 with a fifth type). ValueError flows
+;  to the EXISTING ValidateStep / RegisterTriggers per-binding catch ->
+;  bad .= aggregation -> EXISTING aggregated MsgBox. NO parallel error
+;  path (D-16 + Phase-2.1 invariant).
+;
+;  Pitfall 3 / 4 discipline (inherited from Phase 4): use the `is`
+;  OPERATOR (class instance check), NOT the IsInteger function (which
+;  accepts numeric strings). cJson 2.1.0 Dist decodes JSON integers to
+;  AHK Integer and JSON floats to AHK Float (verified Phase 4 A3); the
+;  validator accepts BOTH for `tolerance` because JSON `0` decodes to
+;  Integer and JSON `0.00001` decodes to Float.
+;
+;  Diagnostic message shape: "binding '<nm>': step <idx> (image) <reason>"
+;  -- operator SC-9 transcribes this verbatim from the aggregated MsgBox.
+;
+;  Path resolution (D-07): relative paths resolve to A_ScriptDir (beside
+;  WinMouse.exe); absolute paths used as-is. Missing-file probe via
+;  FileExist( runs ONCE at load time; DispatchImage trusts the resolved
+;  path at dispatch time (D-12 -- no re-probe on the worker hot path).
+; ----------------------------------------------------------------------
+ValidateImageFields(step, nm, idx) {
+    ; --- path (D-07 + D-12) ---------------------------------------
+    if !(step.Has("path") && step["path"] is String && step["path"] != "")
+        throw ValueError("binding '" nm "': step " idx
+            . " (image) needs non-empty 'path' string")
+    resolved := IsAbsolutePath(step["path"])
+        ? step["path"]
+        : (A_ScriptDir "\" step["path"])
+    if !FileExist(resolved)
+        throw ValueError("binding '" nm "': step " idx
+            . " (image) template not found: " resolved)
+
+    ; --- tolerance (D-02 / D-12) ----------------------------------
+    ; cJson decodes JSON 0.00001 as AHK Float; JSON 0 as AHK Integer.
+    ; The validator accepts either via the `is` operator.
+    if step.Has("tolerance") {
+        t := step["tolerance"]
+        if !((t is Float || t is Integer) && t >= 0 && t <= 1)
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'tolerance' must be a number 0.0..1.0")
+    }
+
+    ; --- region (D-10 / D-12) -------------------------------------
+    ; Map OR cJson null (absent) treated identically by the SC `is Map`
+    ; short-circuit; null/missing -> full virtual desktop search. The
+    ; per-field probes use step["region"]["x"] / region["y"] / region["w"]
+    ; / region["h"] direct access (vs. an aliased `r` variable) so the
+    ; literal `region["x"]` / `"region.x"` tokens appear in source for the
+    ; static gate check 41 anchor.
+    if (step.Has("region") && step["region"] is Map) {
+        region := step["region"]
+        if !(region.Has("x") && region["x"] is Integer)
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'region.x' must be integer")
+        if !(region.Has("y") && region["y"] is Integer)
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'region.y' must be integer")
+        if !(region.Has("w") && region["w"] is Integer)
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'region.w' must be integer")
+        if !(region.Has("h") && region["h"] is Integer)
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'region.h' must be integer")
+        if !(region["w"] > 0 && region["h"] > 0)
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'region.w'/'region.h' must be > 0")
+    }
+
+    ; --- wait_ms (D-12 / D-17) ------------------------------------
+    ; Optional; absent -> 0 (single-shot fail-fast at dispatch time).
+    ; Negative rejected.
+    if step.Has("wait_ms") {
+        w := step["wait_ms"]
+        if !(w is Integer && w >= 0)
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'wait_ms' must be Integer >= 0")
+    }
+
+    ; --- anchor (D-09 / D-12) -------------------------------------
+    ; Optional; absent -> "center" at dispatch time.
+    if step.Has("anchor") {
+        a := step["anchor"]
+        if !((a is String) && (a == "center" || a == "topleft"))
+            throw ValueError("binding '" nm "': step " idx
+                . " (image) 'anchor' must be 'center' or 'topleft'")
+    }
 }
 
 RegisterTriggers() {

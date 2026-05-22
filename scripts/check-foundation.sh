@@ -804,10 +804,19 @@ fi
 #  body was NOT replaced (FAIL).
 if [ -f "$MAIN" ]; then
     inc_count=$(grep -cE '^[[:space:]]*#Include[[:space:]]' "$MAIN" || true)
-    # The vendored cJson #Include from Phase 1 -- the ONE permitted #Include.
+    # The vendored cJson #Include from Phase 1 + the vendored FindText
+    # #Include from Phase 5 are the ONLY permitted #Include lines. Rule-1
+    # auto-fix landed in Plan 05-02: when Plan 05-02 adds the FindText
+    # include, the inc_count==cjson_inc test from Plan 05-01 would
+    # spuriously fail. Admit cjson_inc + findtext_inc as the canonical
+    # post-Phase-5 #Include surface (check 38 anchors the count==2 +
+    # both literal paths invariant; this check 30 regression guard now
+    # accepts EITHER the Phase-1..4 single-cjson form OR the Phase-5
+    # cjson+findtext form, and rejects anything else).
     cjson_inc=$(grep -cE '^[[:space:]]*#Include[[:space:]].*cJson\.ahk' "$MAIN" || true)
+    findtext_inc=$(grep -cE '^[[:space:]]*#Include[[:space:]].*FindText\.ahk' "$MAIN" || true)
     new_inc_ok=0
-    if [ "$inc_count" = "$cjson_inc" ] && [ "$cjson_inc" -ge 1 ]; then
+    if [ "$inc_count" = "$((cjson_inc + findtext_inc))" ] && [ "$cjson_inc" -ge 1 ]; then
         new_inc_ok=1
     fi
     # Stub body: name still present, body no longer the Phase-2 empty body.
