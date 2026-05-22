@@ -40,23 +40,23 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **STEP-01**: User can build an ordered step sequence for a binding (add, insert, delete, move up, move down)
 - [ ] **STEP-02**: User can enable/disable individual steps without deleting them (disabled steps are skipped at run time)
 - [ ] **STEP-03**: User can dry-run a binding's sequence from the editor without firing its hotkey
-- [ ] **STEP-04**: When a step fails, the tool reports which step failed and why
+- [x] **STEP-04**: When a step fails, the tool reports which step failed and why
 
 ### Action Steps
 
 - [x] **ACT-01**: Step type — mouse click (left / right / double) at a specified screen coordinate
-- [ ] **ACT-02**: User can capture a click coordinate via an on-screen hotkey (point at target, press capture key → records X,Y), see the captured value, and re-capture it in place
+- [x] **ACT-02**: User can capture a click coordinate via an on-screen hotkey (point at target, press capture key → records X,Y), see the captured value, and re-capture it in place
 - [x] **ACT-03**: Step type — type a text string
 - [x] **ACT-04**: Step type — press a key or key combination (e.g. Enter, Tab, Ctrl+S)
 - [x] **ACT-05**: Step type — wait/delay for a configurable number of milliseconds, with the panic key remaining responsive during the wait
 
 ### Image Click
 
-- [ ] **IMG-01**: Step type — locate a user-supplied PNG template on screen and click it
-- [ ] **IMG-02**: If the target image is not found, the step fails immediately and aborts the sequence (never clicks a best-guess location)
-- [ ] **IMG-03**: User can set a per-step image match tolerance / similarity threshold
-- [ ] **IMG-04**: User can optionally restrict an image-click step's search to a region (X, Y, W, H)
-- [ ] **IMG-05**: An image-click step supports an optional per-step "wait for appearance" timeout — it polls for the target template up to a user-configured maximum duration, clicking on the first confident match; if the timeout elapses without a confident match it fails the step immediately and aborts the sequence (never clicks a best-guess location). A zero/unset timeout preserves the single-shot fail-fast behavior (backward compatible), and the global panic key remains responsive during the wait (SAFE-01)
+- [x] **IMG-01**: Step type — locate a user-supplied PNG template on screen and click it
+- [x] **IMG-02**: If the target image is not found, the step fails immediately and aborts the sequence (never clicks a best-guess location)
+- [x] **IMG-03**: User can set a per-step image match tolerance / similarity threshold
+- [x] **IMG-04**: User can optionally restrict an image-click step's search to a region (X, Y, W, H)
+- [x] **IMG-05**: An image-click step supports an optional per-step "wait for appearance" timeout — it polls for the target template up to a user-configured maximum duration, clicking on the first confident match; if the timeout elapses without a confident match it fails the step immediately and aborts the sequence (never clicks a best-guess location). A zero/unset timeout preserves the single-shot fail-fast behavior (backward compatible), and the global panic key remains responsive during the wait (SAFE-01)
 
 ### Feedback
 
@@ -113,17 +113,17 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 | STEP-01 | Phase 6 | Pending |
 | STEP-02 | Phase 6 | Pending |
 | STEP-03 | Phase 6 | Pending |
-| STEP-04 | Phase 5 | Pending |
+| STEP-04 | Phase 5 | Complete |
 | ACT-01 | Phase 4 | Complete |
-| ACT-02 | Phase 5 | Pending |
+| ACT-02 | Phase 5 | Complete |
 | ACT-03 | Phase 4 | Complete |
 | ACT-04 | Phase 3 | Complete |
 | ACT-05 | Phase 4 | Complete |
-| IMG-01 | Phase 5 | Pending |
-| IMG-02 | Phase 5 | Pending |
-| IMG-03 | Phase 5 | Pending |
-| IMG-04 | Phase 5 | Pending |
-| IMG-05 | Phase 5 | Pending |
+| IMG-01 | Phase 5 | Complete |
+| IMG-02 | Phase 5 | Complete |
+| IMG-03 | Phase 5 | Complete |
+| IMG-04 | Phase 5 | Complete |
+| IMG-05 | Phase 5 | Complete |
 | UI-01 | Phase 6 | Pending |
 
 **Coverage:**

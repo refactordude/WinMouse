@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v9.7
 milestone_name: milestone
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-05-21T15:07:28.067Z"
-last_activity: 2026-05-21
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-05-22T23:56:01.647Z"
+last_activity: 2026-05-22
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 20
-  completed_plans: 18
-  percent: 90
+  completed_plans: 19
+  percent: 95
 ---
 
 # Project State
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 ## Current Position
 
 Phase: 05 (image-click-capture) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
-Last activity: 2026-05-21
+Last activity: 2026-05-22
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
 
@@ -75,6 +75,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 04 P02 | 5 | 2 tasks | 1 files |
 | Phase 04 P03 | 8min | 2 tasks | 1 files |
 | Phase 05-image-click-capture P05-01 | 10min | 2 tasks | 3 files |
+| Phase 05-image-click-capture P05-02 | 25min | 2 tasks tasks | 2 files files |
 
 ## Accumulated Context
 
@@ -117,6 +118,9 @@ Recent decisions affecting current work:
 - [Phase 05-image-click-capture]: Vendored FindTextDpi v9.1 (Descolada AHK-v2-libraries mirror) instead of canonical feiyue v9.7+: forum t=116471 was 403 from Linux dev box; alexmk92 mirror is v8.9 too old; Ixiko mirror 404. v9.1 meets functional spec (binarization + err0/err1 + single .ahk + Ahk2Exe-safe). FINAL md5 1ae0054b50a11cc9c0e5e939dab6a21c frozen via check 39. Residual: v9.7+ dilation algorithm not explicit; SC-9 a-f UAT confirms reliability; future tag-bump can replace once v9.7+ public mirror surfaces.
 - [Phase 05-image-click-capture]: Phase-5 wave-deferral substrate (Plan 05-01): 9 forward-looking static checks 38-46 anchored to executable AHK tokens via NEW p5_red counter (mirrors p2_red / p21_red / p3_red / p4_red); p5_red SEPARATE from fails/expected_red — exit-0 gate byte-unchanged. Pre-Plan-05-02 state: 39 PASS + 7 RED + 0 FAIL. Checks 39 (md5 freeze) + 46 (Phase-4 envelope byte-stable) PASS immediately by design — both are byte-stability guards, not source-presence guards.
 - [Phase 05-image-click-capture]: Honored D-22: SC-9 a-f extends docs/PHASE2-TEST-PROTOCOL.md IN PLACE (no PHASE5-TEST-PROTOCOL.md created); SC-9b (not-found abort) + SC-9c (ambiguity abort) HIGH-priority 'wrong click is worse than no click' invariants — FAIL on either blocks shipping image-click. SC-1..SC-8 prose 543 lines byte-stable (diff confirms). Mirrors Plan 02.1-01 / 03-01 / 04-01 extend-in-place precedent.
+- [Phase 05-image-click-capture]: Plan 05-02 source delivery: 5 surgical inserts to src/WinMouse.ahk (one new #Include lib/FindText.ahk below Phase-1 byte-freeze, IsAbsolutePath helper, ValidateImageFields adjacent to ValidateClickFields + case 'image' arm in ValidateStep, CaptureCoord + RegisterCaptureKey + top-level call, narrow WorkerTick for-loop idx exemption + DispatchStep(step, idx) signature + case 'image' arm, DispatchImage + ReportStepFailure + FormatFailurePayload in Phase-4 dispatcher cluster). All 9 Phase-5 static checks 38-46 now PASS via p5red() (mechanism intact for Plan 05-03 finalize); Phase-1 md5 9268f2bf... frozen; Phase-2/3/4 byte freezes honored; 46 PASS + 0 RED + 0 FAIL; gate exits 0.
+- [Phase 05-image-click-capture]: Rule-1 auto-fix to scripts/check-foundation.sh check 30 regression guard: Plan 05-01 line 810's inc_count==cjson_inc test spuriously failed once Plan 05-02 added the FindText include. Plan 05-01 substrate did NOT update check 30 to account for its own successor. Extended check 30 to admit cjson_inc + findtext_inc as the canonical post-Phase-5 #Include surface; check 38 still anchors count==2 + both literal paths invariant (relaxation bounded). Minimal +9-line edit; checks 1-29 + 31-46 BYTE-IDENTICAL.
+- [Phase 05-image-click-capture]: FindText API surface LOCKED at execution time against vendored v9.1: plan-recommended FindText().PicLib(resolved) does NOT load PNG files in v9.1 (PicLib is a comment-string library lookup in this fork). The actual PNG-loading path is mode-5 ImageSearch route via PicInfo (vendored line ~850 LoadPicture(v)); locked txt := '##0 $ ' . resolved in DispatchImage. RESEARCH Pitfall 1 anticipated this; static gate check 40 anchors to DispatchImage existence + case image arm, NOT to loader name. Forward-compat with v9.7+ tag-bump preserved (negative err0 dilation idiom passed regardless).
 
 ### Pending Todos
 
@@ -135,6 +139,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-21T15:07:10.276Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-05-22T23:55:41.061Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
