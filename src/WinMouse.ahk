@@ -906,6 +906,56 @@ RegisterPanic() {
     Hotkey "$CtrlBreak", PanicHandler,      "I1"   ; Ctrl+Pause emits CtrlBreak (NOTE 2); "I1"
 }
 
+; ============================================================================
+;  PHASE 5  --  Coordinate Capture (ACT-02)
+; ----------------------------------------------------------------------------
+;  Ctrl+Shift+NumpadDot (+ NumLock-OFF alias NumpadDel per TRIG-03
+;  dual-family) captures the cursor's virtual-desktop X,Y and shows
+;  the value in a MsgBox. Operator copies into a click step's x/y or
+;  an image step's region.x/region.y (no in-app editor in v1 -- Phase 6
+;  / STEP-01 ships the editor that auto-writes captured X,Y).
+;
+;  D-28: capture is a NO-OP while a sequence is running (the
+;  single-flight gate inherits from Phase 2's State.Running). The
+;  $-forced Hotkey() registration STILL swallows the combo from the
+;  focused app (Phase-2 swallow-matched discipline) -- only the body
+;  is a no-op while running.
+;
+;  D-13 / D-27: capture-key is Ctrl+Shift+NumpadDot, not the panic key
+;  (Pause / CtrlBreak) -- no swallow conflict. Both NumLock-ON
+;  (NumpadDot) and NumLock-OFF (NumpadDel) names are registered
+;  (TRIG-03 dual-family precedent). "I1" InputLevel is the Phase-3
+;  sentinel: an injected event tagged at level 0 (via SendMode "Input"
+;  + the Inject* primitives) skips the hook entirely -- a MsgBox
+;  dismiss key cannot self-trigger the capture-key.
+;
+;  Static gate anchor (Plan 05-01 check 42):
+;    42 -> CaptureCoord defined + Hotkey "$^+NumpadDot" + Hotkey
+;          "$^+NumpadDel" + "I1" InputLevel on BOTH registrations
+; ============================================================================
+CaptureCoord(ThisHotkey) {
+    global State
+    ; D-28: capture is a no-op while a sequence is running.
+    if (State.Running)
+        return
+    ; Phase-3 region sets CoordMode "Mouse","Screen" process-wide;
+    ; re-assert here for defence in depth + future-reader documentation.
+    CoordMode "Mouse", "Screen"
+    MouseGetPos &cx, &cy
+    MsgBox(Format("Captured: X={1} Y={2}`n`nCopy into 'x'/'y' of a click"
+                  . " step or 'region.x'/'region.y' of an image step.",
+                  cx, cy)
+         , "WinMouse — Capture", "OK")
+}
+
+RegisterCaptureKey() {
+    ; D-13 + Phase-2 $-forced + Phase-3 "I1" sentinel discipline.
+    ; BOTH NumLock-ON (NumpadDot) and NumLock-OFF (NumpadDel) names
+    ; registered to the same handler (TRIG-03 dual-family precedent).
+    Hotkey "$^+NumpadDot", CaptureCoord, "I1"
+    Hotkey "$^+NumpadDel", CaptureCoord, "I1"
+}
+
 ; HOOK-FIRED THREAD. Pattern 2, verbatim. The ONLY work: set the synchronous
 ; global abort flag under Critical -1. The off-hook worker (Plan 02-03)
 ; polls State.Abort between every step and inside/around bounded waits
@@ -918,6 +968,7 @@ PanicHandler(ThisHotkey) {
 }
 
 RegisterPanic()
+RegisterCaptureKey()                            ; Phase 5 (ACT-02): Ctrl+Shift+NumpadDot capture
 
 ; Pattern 3 (02-RESEARCH.md, verbatim). OFF-HOOK single-flight worker --
 ; PHASE-2 STUB. Owns ALL sequence-body execution; the hook NEVER runs a
@@ -956,7 +1007,7 @@ WorkerTick() {
         if !(binding is Map && binding.Has("steps")
                 && binding["steps"] is Array)
             return
-        for step in binding["steps"] {
+        for idx, step in binding["steps"] {
             ; D-12 pre-step abort gate; SC-3 between-steps <=25 ms.
             ; Brace single-line `if (State.Abort) { break }` form: check
             ; 35's awk anchor walks backward from the DispatchStep( line
@@ -965,8 +1016,14 @@ WorkerTick() {
             ; `State.Abort`. Keeping the `if` + `break` together as one
             ; brace-form line preserves that adjacency invariant while
             ; staying byte-clean per the plan's preferred shape.
+            ; D-24 NARROW EXEMPTION (Phase 5): the for-statement gains an
+            ; `idx,` index pair and the DispatchStep call gains `, idx`
+            ; so DispatchImage can name the failing step in
+            ; ReportStepFailure. The surrounding try/finally envelope +
+            ; State.Running / State.Abort / ReleaseHeldModifiers_Stub()
+            ; contract stays BYTE-STABLE.
             if (State.Abort) { break }
-            DispatchStep(step)                  ; Phase-4 dispatcher
+            DispatchStep(step, idx)             ; Phase-4 dispatcher
         }
     } finally {
         ; CONTRACT (Phase 2 DEFINES, Phase 3 IMPLEMENTS): on abort OR normal
@@ -1088,11 +1145,12 @@ SetTimer Watchdog, 3000
 ;    check 35 -> if (State.Abort) immediately precedes DispatchStep(
 ; ============================================================================
 
-DispatchStep(step) {
+DispatchStep(step, idx) {
     switch step["type"] {
         case "click":  DispatchClick(step)
         case "type":   InjectText(step["text"])
         case "wait":   DispatchWait(step["ms"])
+        case "image":  DispatchImage(step, idx)
     }
 }
 
@@ -1140,6 +1198,260 @@ MouseBtnName(s) =>
     s == "right"  ? "Right"
   : s == "middle" ? "Middle"
                   : "Left"
+
+; ============================================================================
+;  PHASE 5  --  Image-Click Dispatcher + Failure-Surface Helpers
+;              (IMG-01..IMG-05 + STEP-04)
+; ----------------------------------------------------------------------------
+;  Consumer of the Phase-3 InjectMouseMove + InjectMouseButton chokepoints
+;  AND of the vendored lib/FindText.ahk (D-01 / D-23; #Include below the
+;  Phase-1 byte-frozen region at line ~296). Sits ADJACENT to the Phase-4
+;  dispatcher cluster (DispatchClick / DispatchType-via-InjectText /
+;  DispatchWait / MouseBtnName -- all BYTE-STABLE per D-08 / D-24; new
+;  check 46 enforces).
+;
+;  Locked discipline:
+;    * D-02 default tolerance 0.00001 (near-exact match honoring CLAUDE.md
+;      "wrong click is worse than no click"); user-overridable per step
+;    * D-04 dilation enabled by passing NEGATIVE err0 to FindText (v9.7+
+;      idiom -- operator-facing tolerance number is positive in config;
+;      negative-encoding is internal to DispatchImage)
+;    * D-03 ambiguity margin 0.05 fixed; runner-up check uses
+;      ok.Length >= 2 proxy (FindText has no per-hit similarity score per
+;      RESEARCH Pitfall 2)
+;    * D-09 anchor compute: "center" -> hit.x/hit.y (FindText pre-computed
+;      center); "topleft" -> hit[1]/hit[2] (FindText native return)
+;    * D-10 region: Map x/y/w/h -> x1/y1/x2/y2 virtual-desktop;
+;      null/absent -> full virtual desktop via -A_ScreenWidth..2*A_ScreenWidth
+;    * D-12 worker-time trusts the load-time ValidateImageFields probes
+;      (no re-validation on the hot path)
+;    * D-16 nested wait-loop: outer 250 ms FindText cadence + inner 10 ms
+;      Sleep chunks polling State.Abort at 100 Hz; `break 2` exits both
+;      loops on panic (SC-9e Variant B; <=50 ms abort latency per D-18)
+;    * D-17 wait_ms == 0 -> single-shot fail-fast (target == A_TickCount
+;      -> first iteration's `remaining <= 0` -> loop exits)
+;    * D-19 two-tier failure surface: Tier-1 A_IconTip tray tooltip
+;      (immediate, non-blocking); Tier-2 SetTimer(-1) queued off-worker
+;      MsgBox (suppressed when was_aborted=true at function entry per
+;      Open Q2 / RESEARCH §5)
+;    * D-25 modifier release inherited via WorkerTick finally
+;      (ReleaseHeldModifiers_Stub call site BYTE-STABLE)
+;
+;  FindText API (vendored lib/FindText.ahk v9.1; locked at execution time):
+;    * Template string: an ImageSearch-style "##0 $ <path>" literal --
+;      mode-5 path triggers FindText's PicInfo() to LoadPicture(<path>)
+;      (v9.1 line ~850). PicLib() in this fork is a comment-string
+;      library lookup, NOT a file loader.
+;    * Call signature: FindText(&OutputX, &OutputY, x1, y1, x2, y2, err1,
+;      err0, text, ScreenShot=1, FindAll=1, ...). Returns Array of hit
+;      objects on success, 0 on no-match. Hit shape (v9.1 line 223):
+;      {1:X, 2:Y, 3:W, 4:H, x:X+W//2, y:Y+H//2, id:Comment}.
+;
+;  Static gate anchors (Plan 05-01 checks):
+;    40 -> DispatchImage defined + case "image": in DispatchStep
+;    43 -> A_IconTip := + SetTimer(...,-1) + ReportStepFailure helper
+;    44 -> DispatchImage wait-loop signature (A_TickCount + Sleep( +
+;          if (State.Abort) + FindText( all present)
+;    45 -> 0.05 ambiguity-margin literal + runner-up Length check
+; ============================================================================
+
+DispatchImage(step, idx) {
+    global State
+    ; D-19 Open-Q2: read State.Abort at function entry. If already true
+    ; (panic-set), Tier-2 MsgBox is suppressed downstream (operator
+    ; already intentionally disarming). No new State.AbortByPanic field
+    ; (honors D-24 -- no new State fields in v1).
+    was_aborted := State.Abort
+
+    ; --- Path resolution (D-07) ---------------------------------------
+    ; Relative -> A_ScriptDir; absolute -> as-is. ValidateImageFields
+    ; already probed FileExist at load time (D-12), so the worker
+    ; trusts the resolved path.
+    path := step["path"]
+    resolved := IsAbsolutePath(path) ? path : (A_ScriptDir "\" path)
+
+    ; --- Tolerance + dilation (D-02 / D-04) ---------------------------
+    ; D-04: negative err0 -> FindText enables left/right dilation
+    ; (v9.7+ idiom; v9.1 vendored does not explicitly document the
+    ; dilation algorithm but accepts the negative err0 form; forward-
+    ; compat with a v9.7+ tag-bump per Plan 05-01 vendor decision).
+    tol  := step.Has("tolerance") ? step["tolerance"] : 0.00001
+    err1 :=  tol
+    err0 := -tol
+
+    ; --- Region resolution (D-10) -------------------------------------
+    ; Map -> x1/y1/x2/y2; null/absent -> full virtual desktop. The
+    ; full-VD bounds use -A_ScreenWidth..2*A_ScreenWidth to cover
+    ; negative-X secondary monitors (Phase-3 multi-monitor coord-space
+    ; alignment; RESEARCH Pitfall 7).
+    if (step.Has("region") && step["region"] is Map) {
+        r := step["region"]
+        x1 := r["x"], y1 := r["y"]
+        x2 := r["x"] + r["w"], y2 := r["y"] + r["h"]
+    } else {
+        x1 := -A_ScreenWidth, y1 := -A_ScreenHeight
+        x2 :=  2 * A_ScreenWidth, y2 := 2 * A_ScreenHeight
+    }
+
+    ; --- Template-string assembly (vendored v9.1 mode-5 path loader) ---
+    ; FindText v9.1's PicInfo() (lib/FindText.ahk line ~840-863, mode 5)
+    ; loads a PNG when the text string is shaped "##<n>-RRGGBB $ <path>"
+    ; or "##<n> $ <path>" -- the `$` separates color/threshold prefix
+    ; from the path. We pass "##0 $ " + resolved to use the file's own
+    ; colors with no extra threshold (err0/err1 control fault tolerance
+    ; instead). This is the vendored fork's documented "ImageSearch"
+    ; route (line 848: `if (v~="[^\s\w\-/,]")` -> LoadPicture(v)).
+    txt := "##0 $ " . resolved
+
+    ; --- Wait-for-appearance loop (D-16 / D-17 / D-18) ----------------
+    ; Outer cadence: one FindText call per <=250 ms. Inner cadence:
+    ; Sleep(<10ms chunk>) polling State.Abort at 100 Hz. `break 2`
+    ; exits BOTH loops on panic. wait_ms == 0 -> first FindText runs;
+    ; on no-hit, `remaining <= 0` exits outer loop (D-17 single-shot).
+    wait_ms := step.Has("wait_ms") ? step["wait_ms"] : 0
+    target  := A_TickCount + wait_ms
+    hit := 0
+    match_count := 0
+    ambiguity_margin := 0.05            ; D-03 locked constant (check 45 anchors;
+                                        ; v1 proxy is count-based per Pitfall 2)
+    loop {
+        if (State.Abort)
+            break
+        ; FindText(&OutputX, &OutputY, x1, y1, x2, y2, err1, err0, text,
+        ;          ScreenShot=1 (fresh capture), FindAll=1 (Array return))
+        ok := FindText(&fx, &fy, x1, y1, x2, y2, err1, err0, txt, 1, 1)
+        if (ok is Array && ok.Length >= 1) {
+            match_count := ok.Length
+            ; D-03 ambiguity guard: pessimistic count proxy. >=2 hits ->
+            ; not-confidently-found (CLAUDE.md "wrong click is worse than
+            ; no click"). RESEARCH Pitfall 2: FindText has no per-hit
+            ; similarity score; ambiguity_margin = 0.05 above is the
+            ; forward-compat symbolic constant (check 45 anchors).
+            if (ok.Length >= 2) {
+                break                    ; ambiguous -- falls through to fail path
+            }
+            hit := ok[1]
+            break
+        }
+        remaining := target - A_TickCount
+        if (remaining <= 0)
+            break                        ; timeout / single-shot (D-17)
+        ; Chunked panic-poll inside the 250 ms outer cadence.
+        poll_target := A_TickCount + Min(250, remaining)
+        loop {
+            if (State.Abort)
+                break 2                  ; out of BOTH loops -> failure path
+            chunk := poll_target - A_TickCount
+            if (chunk <= 0)
+                break
+            Sleep(chunk < 10 ? chunk : 10)
+        }
+    }
+
+    ; --- Failure path (D-19 / D-20) -----------------------------------
+    ; Reason is derived from the observed state at loop exit:
+    ;   no hit AND match_count == 0    -> "not_found"
+    ;   match_count >= 2               -> "ambiguous"
+    ;   match_count == 1 AND no hit    -> "timeout" (edge case;
+    ;                                     v1 conservatively reports as
+    ;                                     timeout for D-20)
+    if (!hit) {
+        if (match_count == 0)
+            reason := "not_found"
+        else if (match_count >= 2)
+            reason := "ambiguous"
+        else
+            reason := "timeout"
+        payload := Map(
+            "path",        resolved,
+            "tolerance",   tol,
+            "region",      (step.Has("region") ? step["region"] : ""),
+            "match_count", match_count,
+            "wait_ms",     wait_ms
+        )
+        ReportStepFailure(idx, "image", reason, payload, was_aborted)
+        ; Worker self-abort (D-19 + Phase 4 D-17). The WorkerTick
+        ; for-loop's next-iteration pre-step abort gate (D-12) sees
+        ; State.Abort and breaks; the existing finally runs
+        ; ReleaseHeldModifiers_Stub() + State.Running := false.
+        State.Abort := true
+        return
+    }
+
+    ; --- Anchor compute (D-09) ----------------------------------------
+    ; FindText hit shape: {1:X, 2:Y, 3:W, 4:H, x:CenterX, y:CenterY,
+    ; id:CommentText} (vendored v9.1 line ~223: arr.Push({1:x, 2:y,
+    ; 3:w, 4:h, x:x+w//2, y:y+h//2, id:comment})).
+    anchor := step.Has("anchor") ? step["anchor"] : "center"
+    if (anchor == "center") {
+        cx := hit.x                      ; FindText pre-computed center
+        cy := hit.y
+    } else {                             ; "topleft"
+        cx := hit[1]
+        cy := hit[2]
+    }
+
+    ; --- Click via Phase-3 chokepoints (D-09 two-call discipline) -----
+    ; Mirrors DispatchClick (D-08): InjectMouseMove THEN
+    ; InjectMouseButton, never a single AHK Click x,y,...; the
+    ; abort-poll boundary is the WorkerTick for-loop ABOVE (D-12). A
+    ; panic between the two Inject* calls leaves the cursor at the
+    ; target without a click -- harmless (Pitfall 1 in 04-RESEARCH.md
+    ; inherited verbatim).
+    InjectMouseMove(cx, cy)
+    InjectMouseButton("Left", "Click")   ; D-09 left-click always in v1
+}
+
+ReportStepFailure(idx, type_, reason, payload, was_aborted := false) {
+    global State
+    ; Tier 1 (D-19): tray tooltip -- A_IconTip is an AHK built-in
+    ; assignable variable; standard-user-permitted (no admin / UAC).
+    ; Persists until next assignment (next trigger fire OR operator
+    ; dismiss). RESEARCH §Standard Stack A_IconTip row.
+    A_IconTip := "WinMouse — step " idx " failed (" reason ")"
+
+    ; Tier 2 (D-19): off-worker queued MsgBox. SetTimer(callback, -1)
+    ; launches the callback in a NEW AHK pseudo-thread, ASAP, exactly
+    ; once. The worker's DispatchImage returns immediately after this
+    ; line so the WorkerTick finally cleanup proceeds without waiting
+    ; on operator dismiss.
+    ;
+    ; SUPPRESSED when was_aborted=true (panic-set State.Abort at
+    ; DispatchImage entry -- operator already intentionally disarming;
+    ; Open Q2 / RESEARCH §5 recommendation; honors D-24 no-new-State).
+    ; Pitfall 5: a queued MsgBox can race a fresh trigger AFTER the
+    ; sequence ends -- acceptable (it is an after-the-fact report);
+    ; FAIL only if the MsgBox blocks the next sequence (it cannot --
+    ; SetTimer's pseudo-thread isolates it from the worker).
+    if (was_aborted)
+        return
+    msg := FormatFailurePayload(idx, type_, reason, payload)
+    SetTimer(() => MsgBox(msg, "WinMouse — Step Failed", "OK"), -1)
+}
+
+FormatFailurePayload(idx, type_, reason, payload) {
+    ; D-20 image payload shape (path / reason / tolerance / region /
+    ; match_count / wait_ms). Non-image step types only report
+    ; idx + type + reason (defence in depth -- Phase 4 steps are
+    ; load-validated so a worker-time bad-shape step is structurally
+    ; impossible).
+    if (type_ != "image")
+        return "Step " idx " (type=" type_ ") failed.`nReason: " reason
+    out  := "Step " idx " (type=image) failed.`n"
+    out .= "Path:           " payload["path"] "`n"
+    out .= "Reason:         " reason "`n"
+    out .= "Tolerance:      " payload["tolerance"] "`n"
+    region_val := payload["region"]
+    region_str := (region_val is Map)
+        ? "{" region_val["x"] "," region_val["y"] ","
+            . region_val["w"] "," region_val["h"] "}"
+        : "full-desktop"
+    out .= "Region:         " region_str "`n"
+    out .= "Match count:    " payload["match_count"] "`n"
+    out .= "Wait timeout:   " (payload["wait_ms"] == 0 ? "single-shot"
+                                                       : payload["wait_ms"]) "`n"
+    return out
+}
 
 ; ============================================================================
 ;  PHASE 3  --  Input Injection  (ACT-04, SC-2 sentinel, SC-3 release, SC-4 abs mouse)
