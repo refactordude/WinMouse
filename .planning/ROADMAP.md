@@ -152,7 +152,7 @@ Plans:
 **UI hint**: yes
 
 Plans:
-- [ ] 06-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-6 checks 47-58 (EXPECTED-RED via new p6_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-10 a-h (BIND-01..07 + STEP-01..03 + UI-01 behavioral scenarios) + add 5 Ahk2Exe directives (4 AddResource + 1 SetMainIcon) BELOW Phase-1 byte-frozen region
+- [x] 06-01-PLAN.md — Wave-0 substrate: extend check-foundation.sh with Phase-6 checks 47-58 (EXPECTED-RED via new p6_red counter) + extend docs/PHASE2-TEST-PROTOCOL.md in place with SC-10 a-h (BIND-01..07 + STEP-01..03 + UI-01 behavioral scenarios) + add 5 Ahk2Exe directives (4 AddResource + 1 SetMainIcon) BELOW Phase-1 byte-frozen region
 - [ ] 06-02-PLAN.md — Source: NEW Phase-6 region below Phase-5 region (MainGui + tray + step ListView Checked + editor panel + 5 step buttons + Save/Dry-Run/Capture + SetTrayState 4-branch + HooksLostMonitor SetTimer + capture-button editor-mode wrapper + UI Map) + ValidateStep additive Integer-Boolean enabled probe (per RESEARCH Pitfall 1) + WorkerTick enabled-skip line ABOVE D-12 abort gate (D-26) + LoadConfig/SaveConfig ui.window persistence via OpenMainGui + MainGui_OnClose
 - [ ] 06-03-PLAN.md — Finalize gate: flip p6red() to fail() + remove p6_red mechanism + 8+ off-tree negative-test fixtures (F1-F8 covering checks 47/49/50/53/54/55/57/58; +4 discretion F9-F12 for full 12-check coverage); mirrors Plan 02-03 / 02.1-03 / 03-03 / 04-03 / 05-03 finalize discipline. THIS IS THE LAST FINALIZE WAVE OF v1.
 

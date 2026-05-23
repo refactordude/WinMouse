@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v9.7
 milestone_name: milestone
-status: verifying
-stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-05-23T06:33:32.525Z"
+status: executing
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-05-23T08:29:04.972Z"
 last_activity: 2026-05-23
 progress:
   total_phases: 8
   completed_phases: 7
-  total_plans: 20
-  completed_plans: 20
-  percent: 100
+  total_plans: 23
+  completed_plans: 21
+  percent: 91
 ---
 
 # Project State
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-18)
 
 **Core value:** Trigger a reliable, pre-built input sequence with a single numpad hotkey while another application is focused — with nothing to install and no admin rights.
-**Current focus:** Phase 05 — image-click-capture
+**Current focus:** Phase 06 — ui
 
 ## Current Position
 
-Phase: 6
-Plan: Not started
-Status: Phase complete — ready for verification
+Phase: 06 (ui) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
 Last activity: 2026-05-23
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
@@ -78,6 +78,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 05-image-click-capture P05-01 | 10min | 2 tasks | 3 files |
 | Phase 05-image-click-capture P05-02 | 25min | 2 tasks tasks | 2 files files |
 | Phase 05-image-click-capture P05-03 | 15 | 2 tasks | 1 files |
+| Phase 06 P01 | 10min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -126,6 +127,7 @@ Recent decisions affecting current work:
 - [Phase 05-image-click-capture]: Plan 05-03 finalize: every p5red() in scripts/check-foundation.sh flipped to fail(); p5_red counter + p5red() helper + WAVE 0 Phase-5 substrate banner + informational PHASE 5 footer if-block all REMOVED entirely (not just renamed); mirrors Plan 02-03 / 02.1-03 / 03-03 / 04-03 finalize discipline; checks 38-46 are now ordinary MANDATORY checks counted in fails -- any missing/violating token forces exit 1. No remaining wave-deferral for ANY phase.
 - [Phase 05-image-click-capture]: Plan 05-03 Task 2: 6 off-tree negative-test fixtures (F1-F6, in /tmp NEVER committed) proved each new Phase-5 MUST-PASS check is load-bearing in its bad direction (F1 lib/FindText.ahk md5 drift -> check 39 FAIL; F2 drop DispatchStep case-image arm -> check 40 FAIL; F3 drop ValidateImageFields call -> check 41 FAIL; F4 drop NumpadDel registration -> check 42 FAIL; F5 drop FindText( from wait-loop -> check 44 FAIL; F6 change 0.05 ambiguity margin to 0.5 -> check 45 FAIL). Canonical src/WinMouse.ahk + lib/FindText.ahk byte-stable across full lifecycle.
 - [Phase 05-image-click-capture]: Plan 05-03 Rule-1 auto-fix to scripts/check-foundation.sh checks 40 + 41 anchors (F2 + F3 fixture-driven discovery, exactly per Plan 03-03 check 29 Rule-1 precedent): check 40 case-arm scan scoped to DispatchStep body via brace-walk (was unscoped, falsely PASSed because ValidateStep also has a case "image": arm); check 41 vif_called distinguished from vif_def via call-count subtraction (was satisfied by the function-header def line alone, falsely PASSed when the actual call was deleted). Both fixes preserve canonical 46/46 PASS and add bad-direction precision the fixtures expose.
+- [Phase 06]: [Phase 06-ui]: Plan 06-01 substrate — 13 EXPECTED-RED static checks 47-59 via NEW p6_red counter (mirrors p2_red/p21_red/p3_red/p4_red/p5_red wave-deferral idiom); SC-10 a-h operator protocol extended IN PLACE per D-23 (no PHASE6-TEST-PROTOCOL.md); 5 Ahk2Exe directives (4x AddResource + 1x SetMainIcon) land at line 297-328 BELOW the Phase-1 byte-frozen region (md5 9268f2bf... PRESERVED via existing check 25); 4 placeholder .ico files committed via Python stdlib (D-33 LOCKED — clean-checkout Ahk2Exe build reproducible without operator-side icon authoring). Gate: 46 PASS + 13 RED + 0 FAIL; exit-0 gate predicate byte-unchanged. SC-1..SC-9 prose md5 of lines 1-991 (9136ff382ffc8880ad6f7e1790e24b71) byte-identical pre/post-edit.
 
 ### Pending Todos
 
@@ -144,6 +146,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-23T00:11:59.939Z
-Stopped at: Completed 05-03-PLAN.md
+Last session: 2026-05-23T08:29:04.953Z
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None
