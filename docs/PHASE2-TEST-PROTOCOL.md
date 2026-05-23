@@ -989,6 +989,248 @@ then Phase 2 behavioral verification stays **`human_needed`**.
 
 ---
 
+## SC-10 — Phase 6 (UI) behavioral gate
+
+> **`human_needed`** until the filled SC-10 a-h RESULTS TEMPLATE block at
+> the bottom of this document returns. The Phase-6 static gate
+> `scripts/check-foundation.sh` (checks 47-59) is the source contract
+> only; it is **not** the Phase-6 behavioral gate (mirrors Phase
+> 0/1/2/2.1/3/4/5 precedent — static green is necessary but not
+> sufficient). The Phase-6 invariants under scrutiny:
+>
+> - **BIND-01..07** (view list / add / edit / delete / name / duplicate-warn
+>   / system-tray + popup window)
+> - **STEP-01** (ordered step builder add/insert/delete/move)
+> - **STEP-02** (enable/disable steps; disabled skipped at runtime)
+> - **STEP-03** (dry-run from editor; failure step + reason shown)
+> - **UI-01** (tray icon/tooltip indicates running + aborted + hooks-lost)
+>
+> The Phase-6 surface is a pure CONSUMER of the stable model (Phase 1),
+> engine (Phase 4), and image-click (Phase 5) — no UI-thread logic leaks
+> into the hook/worker contracts.
+
+### SC-10a — BIND-07 tray + window open/close
+
+**Setup:** Build & launch WinMouse.exe. Verify the tray icon appears
+(armed state — green/default).
+
+**Steps:**
+1. **Left-click** the WinMouse tray icon. Window opens showing the
+   bindings ListView (columns: # / Trigger / Name / Steps / Enabled).
+2. Verify the ListView populates with the existing config bindings
+   (zero bindings is also acceptable on a fresh install — Add New is
+   the BIND-02 path tested in SC-10b).
+3. Click the window `X` (close) button. Verify the window HIDES (not
+   destroys) — the tray icon stays present.
+4. Left-click the tray icon AGAIN. Verify the window re-opens cleanly
+   (no "Gui has been destroyed" error — per RESEARCH Pitfall 7
+   discipline).
+5. Right-click the tray icon. Verify the context menu shows: Open
+   WinMouse / Reload Config / Exit.
+6. Click "Open WinMouse" from the right-click menu. Verify same as
+   left-click (default item is Open WinMouse).
+
+**Pass criteria:** Window opens, hides, re-opens cleanly across at
+least 3 toggle cycles. Tray icon persists across window hide.
+
+### SC-10b — BIND-01..05 CRUD
+
+**Setup:** Window open from SC-10a.
+
+**Steps:**
+1. Click `Add New`. Verify the editor panel populates with default
+   "New binding" name + no trigger + no steps. The new binding is NOT
+   persisted to `winmouse.config.json` yet (lazy-write per D-04 —
+   verify via `dir winmouse.config.json` shows no mtime change yet).
+2. Fill the trigger (e.g. Ctrl+Numpad7) using the 3 modifier checkboxes
+   + key dropdown. Verify the live preview shows "Ctrl+Numpad7" with a
+   green checkmark (cheap-parallel validation per D-12).
+3. Fill the name "Test Binding A".
+4. Add a `click` step (Add button); fill button=left, count=1, x=400,
+   y=300. Click `Apply`.
+5. Click `Save`. Verify the modal dismisses; verify
+   `winmouse.config.json` mtime updated (`dir winmouse.config.json`
+   shows a new mtime — atomic write per D-17 + Phase-1 MoveFileExW).
+6. Press Ctrl+Numpad7. Verify the cursor moves to (400, 300) and a
+   left-click fires (use a test app to confirm).
+7. Re-open the binding (double-click row); change the name to "Test
+   Binding A renamed"; change the trigger to Ctrl+Alt+Numpad7. Save.
+   Verify the old trigger (Ctrl+Numpad7) no longer fires + the new
+   trigger (Ctrl+Alt+Numpad7) fires correctly.
+8. Select the row in the bindings ListView; click `Delete`. Confirm
+   the delete-modal. Verify the binding disappears from the ListView
+   + the trigger no longer fires.
+
+**Pass criteria:** All steps succeed; the binding is persisted /
+edited / deleted as expected; the hotkey behavior matches the in-UI
+state (D-19 tear-down + re-register on every Save).
+
+### SC-10c — BIND-06 duplicate-trigger soft-warn
+
+**Setup:** From SC-10b, ensure at least one binding (call it "BindingA")
+exists with trigger Ctrl+Numpad7.
+
+**Steps:**
+1. Click `Add New`. Create "BindingB" with the SAME trigger Ctrl+Numpad7.
+   Add one step (any type). Click `Save`.
+2. Verify a soft-warn modal appears: "Binding shares a trigger with
+   another binding. Save anyway?" with `Save Anyway` / `Cancel` buttons.
+3. Click `Cancel`. Verify the save is aborted (BindingB is NOT
+   persisted; BindingA remains intact + its trigger still fires).
+4. Repeat steps 1-2; this time click `Save Anyway`. Verify BindingB is
+   persisted. Press Ctrl+Numpad7. Verify the behavior is consistent
+   with AHK Hotkey-register semantics (the second-registered handler
+   silently wins per Phase-2.1 WR-04 documented behavior — operator
+   notes which binding fires).
+
+**Pass criteria:** Soft-warn modal appears on duplicate; Cancel path
+leaves the first binding intact; Save Anyway path proceeds and the
+AHK Hotkey behavior is consistent with the documented "second
+silently wins" semantics.
+
+### SC-10d — STEP-01 + STEP-02 step builder + enable/disable
+
+**Setup:** Open a binding in the editor (BindingA from SC-10b).
+
+**Steps:**
+1. Click `Add` 4 times to create 4 default wait steps (ms=0 each by
+   D-07).
+2. Click `Insert ↑` with row 2 selected. Verify a new step is inserted
+   ABOVE row 2 (row 2 shifts to row 3).
+3. Select row 3; click `Move ↑`. Verify row 3 swaps with row 2.
+4. Select row 5; click `Delete`. Verify row 5 is removed.
+5. Toggle the row-prefix Checked checkbox on row 2 (uncheck it —
+   disabled). Verify the row visually greys out (per D-11).
+6. Click `Save`. Verify `winmouse.config.json` now contains
+   `"enabled": false` for the disabled step (use `type
+   winmouse.config.json` or open in Notepad).
+7. Press the trigger. Verify the sequence runs but SKIPS the disabled
+   step (use a timing-distinguishable step set — e.g. 4 wait steps of
+   500/500/500/500 ms; disabling step 2 should make the sequence
+   complete in ~1.5s instead of ~2s).
+
+**Pass criteria:** All step operations succeed; disabled steps are
+SKIPPED at runtime via WorkerTick `enabled == 0 continue` line (per
+D-26 + RESEARCH Pitfall 1 cJson Integer-Boolean correction).
+
+### SC-10e — Capture-button auto-fill (ACT-02 extension to in-UI)
+
+**Setup:** Open a `click` step in the editor.
+
+**Steps:**
+1. Click `Capture` next to the X field. Verify the WinMouse window
+   HIDES (not minimizes — D-09).
+2. Move the cursor to a specific screen location (e.g. center of
+   another application's button).
+3. Press the global capture key Ctrl+Shift+NumpadDot OR click the
+   editor's `Use` button (operator chooses; both paths per the
+   editor-mode wrapper).
+4. Verify the WinMouse window re-appears + the X and Y fields are
+   populated with the captured coordinates.
+5. Click `Save`. Press the binding's trigger. Verify the cursor
+   lands at the captured X,Y (round-trip per ACT-02 + SC-9f).
+
+**Pass criteria:** Capture-back-to-editor wrapper invokes Phase-5
+CaptureCoord behavior + the round-trip matches the captured
+coordinates (extends SC-9f to the in-UI editor case).
+
+### SC-10f — STEP-03 dry-run pass + fail + panic [HIGH PRIORITY]
+
+**Setup:** Open a binding in the editor.
+
+**Steps (PASS PATH):**
+1. Build a 4-step happy-path binding: wait 500 ms + type "test" + wait
+   500 ms + click (200,200). Click `Dry Run`.
+2. Verify the editor's step ListView updates per-step in real time:
+   ⏳ Running on the current step + ✓ Pass on completed steps.
+3. After the 4 steps complete, verify all 4 rows show ✓ Pass.
+
+**Steps (FAIL PATH):**
+4. Edit the binding to add a 5th step: `image` type with a path to a
+   PNG that does NOT exist on disk.
+5. Click `Dry Run`. Verify steps 1-4 progress ⏳→✓ as before.
+6. On step 5 (the missing-PNG step), verify the row turns RED + the
+   failure reason ("template not found: <path>") appears in the
+   status bar below the step ListView.
+7. Verify a Tier-2 MsgBox queues + appears (D-10 explicit "queued
+   MsgBox IS shown on dry-run failure for richer visibility").
+
+**Steps (PANIC PATH):**
+8. Edit the binding to add a `wait` step with ms=5000 (5 seconds).
+9. Click `Dry Run`. While the wait step is in progress, press the
+   global panic key (Pause/Break).
+10. Verify the wait step aborts within ≤ 50 ms (the dry-run loop polls
+    State.Abort just like a real trigger per Phase 4 D-12 + Phase 5
+    D-18). The step row turns to ⊘ (aborted) or similar.
+11. Verify no modifier keys are stuck after the panic (test by pressing
+    a letter in a text field — should not have Ctrl/Alt/Shift prefix).
+
+**Pass criteria:** Dry-run happy path completes ⏳→✓ per step;
+failure path turns the failed row RED + shows the reason + queues
+the MsgBox; panic aborts the wait within ≤ 50 ms + no stuck
+modifiers.
+
+### SC-10g — UI-01 tray running indicator + aborted + hooks-lost
+
+**Setup:** WinMouse running with at least one multi-step binding.
+
+**Steps (RUNNING):**
+1. Trigger a multi-step binding (e.g. 4 wait steps of 1s each).
+2. Verify the tray icon SWAPS from Armed → Running on sequence
+   start.
+3. Verify the tooltip updates to show "WinMouse — running" or
+   "running step N/M" (planner's discretion on whether N/M is
+   displayed).
+4. After the sequence completes, verify the tray icon swaps back
+   to Armed + tooltip "WinMouse — armed".
+
+**Steps (ABORTED):**
+5. Trigger a binding that will abort (e.g. an `image` step with a
+   missing PNG).
+6. Verify the tray icon swaps Armed → Running → Aborted (with
+   reason in tooltip).
+7. Trigger any binding. Verify the tray icon auto-resets to Armed
+   on the next trigger.
+
+**Steps (HOOKS-LOST — best-effort):**
+8. Simulate hooks-lost: leave WinMouse running and use a known
+   method to kill the hook chain (e.g. launch another app that
+   takes over WH_KEYBOARD_LL, or use the watchdog's natural
+   detection path — wait for the operator-observed "hooks lost"
+   transition).
+9. Verify the tray icon swaps to HooksLost (warning-tinted) +
+   tooltip "WinMouse — hooks dropped, watchdog re-arming".
+10. Verify the watchdog re-arms (per Phase-2 invariant) + the tray
+    icon swaps back to Armed.
+11. If after 3 consecutive re-arm failures the modal appears,
+    verify the "Global hooks could not be re-armed" modal text +
+    OK / Exit buttons (per D-21).
+
+**Pass criteria:** All 4 tray states (Armed / Running / Aborted /
+HooksLost) render distinctly + auto-recover per D-15 + D-21.
+
+### SC-10h — Window position + DPI sanity
+
+**Setup:** WinMouse running.
+
+**Steps:**
+1. Open the WinMouse window. Move it to a non-default position (e.g.
+   top-left corner of the secondary monitor if multi-monitor).
+2. Resize the window (drag the bottom-right corner to a non-default
+   size).
+3. Close the window (hide via `X`).
+4. Re-open the window via tray. Verify the position + size are
+   RESTORED to where the operator left them (per D-05).
+5. Edit a click step; click `Capture`; capture a coordinate at
+   the target DPI. Verify the round-trip (Save + trigger) lands
+   at the captured X,Y — extends SC-9f to the in-UI editor case.
+
+**Pass criteria:** Window position + size persist across hide/show;
+coordinate-capture round-trip still lands at target DPI (SC-9f
+non-regression).
+
+---
+
 ## RESULTS TEMPLATE  (copy-paste, fill EVERY field, transcribe into Phase 2 findings)
 
 ```text
@@ -1202,6 +1444,17 @@ SC-9d (IMG-03 + IMG-04 tol + region) [ ] PASS [ ] FAIL
 SC-9e (IMG-05 wait + panic ≤ 50 ms)  [ ] PASS [ ] FAIL
 SC-9f (ACT-02 capture round-trip)    [ ] PASS [ ] FAIL
 Phase-5 Overall:                     [ ] PASS [ ] FAIL   Notes: ____________________________
+
+-- OVERALL Phase 6 behavioral result (SC-10 a-h) --
+SC-10a (BIND-07 tray + window open/close)         [ ] PASS [ ] FAIL
+SC-10b (BIND-01..05 CRUD)                         [ ] PASS [ ] FAIL
+SC-10c (BIND-06 duplicate-trigger soft-warn)      [ ] PASS [ ] FAIL
+SC-10d (STEP-01 + STEP-02 step builder)           [ ] PASS [ ] FAIL
+SC-10e (capture-button auto-fill in editor)       [ ] PASS [ ] FAIL
+SC-10f (STEP-03 dry-run pass + fail + panic)      [ ] PASS [ ] FAIL
+SC-10g (UI-01 tray running + aborted + hookslost) [ ] PASS [ ] FAIL
+SC-10h (window position + DPI sanity)             [ ] PASS [ ] FAIL
+Phase-6 Overall:                                  [ ] PASS [ ] FAIL   Notes: ____________________________
 ```
 
 ---
@@ -1239,3 +1492,18 @@ highest-priority — a FAIL on either is the "wrong click is worse than
 no click" invariant breaking, which blocks shipping image-click
 regardless of how SC-9a/d/e/f score (CLAUDE.md / PROJECT.md
 Reliability constraint).
+
+The SAME hard-gate discipline applies to Phase 6: returning the filled
+SC-10 a-h template is what allows the Phase-6 behavioral gate to clear.
+Until it is returned, Phase 6 behavioral verification stays
+**`human_needed`**. A green `scripts/check-foundation.sh` (incl. the
+new Phase-6 checks 47-59) is the source contract only; it is **not**
+the Phase-6 gate (06-RESEARCH.md Pitfall 8). The Phase-6 UI surface is
+a pure consumer of the stable model (Phase 1), engine (Phase 4), and
+image-click (Phase 5); a Phase-6 regression that breaks Phase 1-5
+behavior is caught by the corresponding SC-1..SC-9 sections AS WELL AS
+the static gate's checks 1-46 byte-stability invariants. SC-10f
+(dry-run + panic) carries the highest priority — a FAIL on the panic
+sub-step (abort latency > 50 ms during a dry-run wait) is the SAFE-01
+invariant breaking, which blocks shipping Phase 6 regardless of how
+SC-10a-e/g/h score (PROJECT.md Safety constraint).
