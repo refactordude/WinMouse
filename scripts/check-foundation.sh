@@ -108,17 +108,24 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # to fail(); a missing/violating Phase-5 token now increments `fails` and
 # forces exit 1.
 
-# Phase-6 (UI) check legitimately RED until the source-writing wave lands
-# (Plan 06-02 turns 47-59 green, Plan 06-03 finalizes them by flipping
-# p6red() -> fail() AND REMOVING the p6_red mechanism, exactly like Plan
-# 05-03 removed p5_red / Plan 04-03 removed p4_red / Plan 03-03 removed
-# p3_red / Plan 02.1-03 removed p21_red / Plan 02-03 removed p2_red).
-# Counted SEPARATELY in p6_red so it does NOT regress the Phase-1/2/2.1/3/4/5
-# green exit (mirrors the historical p2_red / p21_red / p3_red / p4_red /
-# p5_red wave-deferral mechanism; same discipline, new counter for the new
-# phase).
-p6_red=0
-p6red() { printf '  RED   %s\n' "$1"; p6_red=$((p6_red + 1)); }
+# NOTE: as of Plan 06-03 (the LAST Phase-6 wave AND the LAST v1
+# finalize wave) the Phase-6 wave-deferral is OVER -- the
+# p6red()/p6_red EXPECTED-RED mechanism that Plan 06-01 introduced
+# is now REMOVED, and checks 47-59 (MainGui + tray menu wiring +
+# SetTrayState 4-branch + step ListView Checked + OnDryRunClick +
+# OnSaveClick + ValidateStep enabled Integer-Boolean probe +
+# WorkerTick enabled-skip line ABOVE D-12 abort gate + OnCaptureClick
+# editor-mode wrapper + LoadConfig/SaveConfig ui.window persistence
+# + HooksLostMonitor SetTimer + WorkerTick envelope byte-stability)
+# are ordinary MANDATORY checks counted in `fails` (mirrors Plan
+# 01-03 finalizing 8-9, Plan 02-03 finalizing 12-20, Plan 02.1-03
+# finalizing 21-25, Plan 03-03 finalizing 26-30, Plan 04-03
+# finalizing 31-37, and Plan 05-03 finalizing 38-46 to MUST-PASS).
+# The Phase-6 source landed in Plan 06-02, so every p6red()
+# invocation in this file has been finalized to fail(); a missing/
+# violating Phase-6 token now increments `fails` and forces exit 1.
+# This is the LAST finalize wave of v1: ALL 59 static checks are
+# ordinary MANDATORY checks; there is NO wave-deferral for ANY phase.
 
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
@@ -154,19 +161,16 @@ echo " Plan 03-03 26-30 / Plan 04-03 31-37 finalize. There are NO"
 echo " EXPECTED-RED checks remaining for ANY phase. SC-9 a-f (ACT-02 +"
 echo " IMG-01..05 + STEP-04) behavior stays human_needed via the SC-9"
 echo " section in docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
-echo " WAVE 0 Phase-6 substrate: Plan 06-01 introduces checks 47-59 as"
-echo " EXPECTED-RED via a NEW p6_red counter (mirrors the historical"
-echo " p2_red / p21_red / p3_red / p4_red / p5_red wave-deferral"
-echo " mechanism Plan 02-03 / 02.1-03 / 03-03 / 04-03 / 05-03 finalized)."
-echo " p6_red does NOT enter the exit-0 gate ([ fails -eq 0 ] && [ expected_red -eq 0 ])."
-echo " Plan 06-02 turns 47-59 green by landing the Phase-6 UI region"
-echo " (MainGui + tray + step ListView + dry-run + save + watchdog hook"
-echo " + ui.window persist + WorkerTick enabled-skip line + ValidateStep"
-echo " enabled probe); Plan 06-03 finalizes them to MUST-PASS and REMOVES"
-echo " the p6_red mechanism (no remaining wave-deferral for ANY phase)."
-echo " SC-10 a-h (BIND-01..07 + STEP-01..03 + UI-01) behavior stays"
-echo " human_needed via the SC-10 section in docs/PHASE2-TEST-PROTOCOL.md"
-echo " (extended in place)."
+echo " As of Plan 06-03 (the LAST Phase-6 wave AND the LAST v1"
+echo " finalize wave) ALL checks 47-59 MUST PASS too -- the Phase-6"
+echo " wave-deferral is finalized (the p6_red mechanism Plan 06-01"
+echo " introduced is REMOVED), mirroring the Plan 01-03 8-9 / Plan"
+echo " 02-03 12-20 / Plan 02.1-03 21-25 / Plan 03-03 26-30 / Plan"
+echo " 04-03 31-37 / Plan 05-03 38-46 finalize. There are NO"
+echo " EXPECTED-RED checks remaining for ANY phase. SC-10 a-h"
+echo " (BIND-01..07 + STEP-01..03 + UI-01) behavior stays"
+echo " human_needed via the SC-10 section in"
+echo " docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
 echo "============================================================"
 
 # --- 1. cJson vendored single-file (this plan, Wave 0) ----------------------
@@ -1642,14 +1646,21 @@ fi
 # ===========================================================================
 #  PHASE 6 (UI) static checks 47-59 -- 06-VALIDATION.md / 06-RESEARCH.md
 # ----------------------------------------------------------------------------
-#  EXPECTED-RED until Plan 06-02 source lands (Plan 06-03 finalizes 47-59
-#  to MUST-PASS, mirroring Plan 02-03 12-20 / 02.1-03 21-25 / 03-03 26-30 /
-#  04-03 31-37 / 05-03 38-46 finalize). Counted in p6_red (NOT
-#  expected_red, NOT fails) so a pre-source run still exits 0 on the
-#  Phase-1/2/2.1/3/4/5 contract. Anchored to EXECUTABLE AHK lines (and
-#  Ahk2Exe directive lines for check 47-pre via the 4 AddResource
-#  directives this plan also lands; check 49 anchors to the runtime
-#  TraySetIcon negative-N resource references Plan 06-02 emits).
+#  MUST-PASS as of Plan 06-03 (the LAST Phase-6 wave AND the LAST v1
+#  finalize wave). The wave-deferral is FINALIZED -- Plan 06-01
+#  introduced the static substrate (checks 47-59 EXPECTED-RED via the
+#  p6_red counter Plan 06-01 introduced); Plan 06-02 landed the Phase-6
+#  source (MainGui + bindings ListView + step ListView + tray menu +
+#  SetTrayState helper + OnDryRunClick + OnSaveClick + OnCaptureClick +
+#  HooksLostMonitor + OnStepFailureMonitor + WorkerTick enabled-skip +
+#  ValidateStep Integer-Boolean probe + ui.window persist); Plan 06-03
+#  (this plan) flips p6red() -> fail() AND REMOVES the p6_red counter +
+#  helper + leading banner + informational footer (mirrors Plan 02-03
+#  12-20 / 02.1-03 21-25 / 03-03 26-30 / 04-03 31-37 / 05-03 38-46
+#  finalize). Anchored to EXECUTABLE AHK lines (and Ahk2Exe directive
+#  lines for check 47-pre via the 4 AddResource directives Plan 06-01
+#  also lands; check 49 anchors to the runtime TraySetIcon negative-N
+#  resource references Plan 06-02 emits).
 #
 #  Locked invariants this block MUST preserve:
 #    * checks 13/15/17/25 BYTE-IDENTICAL (Phase-2 + Phase-1 byte-freeze)
@@ -1721,13 +1732,14 @@ fi
 #          ReportStepFailure body byte-stable (M12) per RESEARCH Open Q2
 # ===========================================================================
 echo "------------------------------------------------------------"
-echo " PHASE 6 (UI) checks 47-59 -- EXPECTED-RED until the source-"
-echo " writing wave lands (Plan 06-02 emits the Phase-6 region:"
-echo " MainGui + bindings ListView + step ListView + tray menu +"
-echo " SetTrayState helper + OnDryRunClick + OnSaveClick + OnCaptureClick"
-echo " + HooksLostMonitor + WorkerTick enabled-skip + ValidateStep"
-echo " enabled probe + LoadConfig/SaveConfig ui.window read/write;"
-echo " Plan 06-03 finalizes 47-59 to MUST-PASS). Static green is NOT"
+echo " PHASE 6 (UI) checks 47-59 -- MUST-PASS as of Plan 06-03"
+echo " (the LAST Phase-6 wave AND the LAST v1 finalize wave; the"
+echo " Phase-6 source landed in Plan 06-02: MainGui + bindings"
+echo " ListView + step ListView + tray menu + SetTrayState helper +"
+echo " OnDryRunClick + OnSaveClick + OnCaptureClick + HooksLostMonitor"
+echo " + OnStepFailureMonitor + WorkerTick enabled-skip + ValidateStep"
+echo " enabled probe + LoadConfig/SaveConfig ui.window read/write)."
+echo " Static green is NOT"
 echo " the Phase-6 gate -- SC-10 a-h behavior is human_needed via"
 echo " SC-10 in docs/PHASE2-TEST-PROTOCOL.md (extended in place;"
 echo " BIND-01..07 + STEP-01..03 + UI-01 behavioral scenarios)."
@@ -1744,10 +1756,10 @@ if [ -f "$MAIN" ]; then
     if [ "$mg_def" = 1 ] && [ "$bind_lv" = 1 ]; then
         pass "47. D-01 / D-02 MainGui := Gui(...) defined + bindings ListView with #/Trigger/Name/Steps/Enabled column set (BIND-01 view-list-of-bindings; AHK v2 built-in Gui + ListView per CLAUDE.md stack mandate)"
     else
-        p6red "47. D-01 / D-02 MainGui / bindings ListView missing (EXPECTED-RED until Plan 06-02; mg_def=$mg_def bind_lv=$bind_lv; BIND-01..05 + BIND-07 require the bindings ListView surface)"
+        fail "47. D-01 / D-02 MainGui / bindings ListView missing (mg_def=$mg_def bind_lv=$bind_lv; BIND-01..05 + BIND-07 require the bindings ListView surface -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "47. \$MAIN absent for D-01 / D-02 MainGui scan (EXPECTED-RED until Plan 06-02)"
+    fail "47. \$MAIN absent for D-01 / D-02 MainGui scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 48. D-14 tray menu wired -- A_TrayMenu.Delete() + 3 Add lines
@@ -1769,10 +1781,10 @@ if [ -f "$MAIN" ]; then
        && [ "$tm_exit" = 1 ] && [ "$tm_default" = 1 ] && [ "$tm_click1" = 1 ]; then
         pass "48. D-14 tray menu wired: A_TrayMenu.Delete() + Add(\"Open WinMouse\") + Add(\"Reload Config\") + Add(\"Exit\") + .Default := \"Open WinMouse\" + .ClickCount := 1 (BIND-07 tray + popup window; left-click-toggle idiom)"
     else
-        p6red "48. D-14 tray menu wiring incomplete (EXPECTED-RED until Plan 06-02; Delete=$tm_delete Open=$tm_open Reload=$tm_reload Exit=$tm_exit Default=$tm_default ClickCount=$tm_click1; BIND-07 requires the full tray surface)"
+        fail "48. D-14 tray menu wiring incomplete (Delete=$tm_delete Open=$tm_open Reload=$tm_reload Exit=$tm_exit Default=$tm_default ClickCount=$tm_click1; BIND-07 requires the full tray surface -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "48. \$MAIN absent for D-14 tray menu scan (EXPECTED-RED until Plan 06-02)"
+    fail "48. \$MAIN absent for D-14 tray menu scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 49. D-15 SetTrayState helper defined with 4 case branches +
@@ -1818,13 +1830,13 @@ if [ -f "$MAIN" ]; then
         if [ "$sts_ok" = 1 ]; then
             pass "49. D-15 SetTrayState helper: 4 case branches (Armed/Running/Aborted/HooksLost) + 4 TraySetIcon A_ScriptFullPath, -10/-11/-12/-13 calls (negative iconNumber = embedded resource ID per RESEARCH Pitfall 4; UI-01 tray running indicator)"
         else
-            p6red "49. D-15 SetTrayState helper incomplete (EXPECTED-RED until Plan 06-02; one of the 4 case branches OR 4 TraySetIcon -N calls MISSING -- the 4 states + negative resource-ID form are load-bearing per UI-01 + RESEARCH Pitfall 4)"
+            fail "49. D-15 SetTrayState helper incomplete (one of the 4 case branches OR 4 TraySetIcon -N calls MISSING -- the 4 states + negative resource-ID form are load-bearing per UI-01 + RESEARCH Pitfall 4 -- MUST-PASS as of Plan 06-03)"
         fi
     else
-        p6red "49. SetTrayState() definition not found (EXPECTED-RED until Plan 06-02; D-15 4-state swap helper required)"
+        fail "49. SetTrayState() definition not found (D-15 4-state swap helper required -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "49. \$MAIN absent for D-15 SetTrayState scan (EXPECTED-RED until Plan 06-02)"
+    fail "49. \$MAIN absent for D-15 SetTrayState scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 50. D-06 step ListView added with row-prefix Checked option + column
@@ -1843,10 +1855,10 @@ if [ -f "$MAIN" ]; then
     if [ "$step_lv" = 1 ]; then
         pass "50. D-06 step ListView added with row-prefix Checked option + #/Type/Summary column set (STEP-02 enable/disable via row-prefix checkbox; per RESEARCH Pitfall 2 AHK v2 ListView checkbox is row-prefix, NOT per-column)"
     else
-        p6red "50. D-06 step ListView shape wrong (EXPECTED-RED until Plan 06-02; require both the Checked option AND the #/Type/Summary 3-column set in a MainGui.Add(\"ListView\" ...) call -- the 4-column #/Enabled/Type/Summary verbatim spec was a CONTEXT.md UI metaphor that does NOT translate 1:1; the row-prefix Checked replaces the Enabled column)"
+        fail "50. D-06 step ListView shape wrong (require both the Checked option AND the #/Type/Summary 3-column set in a MainGui.Add(\"ListView\" ...) call -- the 4-column #/Enabled/Type/Summary verbatim spec was a CONTEXT.md UI metaphor that does NOT translate 1:1; the row-prefix Checked replaces the Enabled column -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "50. \$MAIN absent for D-06 step ListView scan (EXPECTED-RED until Plan 06-02)"
+    fail "50. \$MAIN absent for D-06 step ListView scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 51. D-10 OnDryRunClick handler defined; reachable from a button
@@ -1864,10 +1876,10 @@ if [ -f "$MAIN" ]; then
     if [ "$dr_def" = 1 ] && [ "$dr_dispatch" = 1 ]; then
         pass "51. D-10 OnDryRunClick handler defined + DispatchStep( appears at >=2 call sites (WorkerTick + OnDryRunClick; STEP-03 dry-run = same code path as real trigger per D-10 locked decision)"
     else
-        p6red "51. D-10 OnDryRunClick handler incomplete (EXPECTED-RED until Plan 06-02; dr_def=$dr_def DispatchStep_count=$dispatch_count -- need >=2; STEP-03 requires the dry-run handler to invoke the same WorkerTick-equivalent code path)"
+        fail "51. D-10 OnDryRunClick handler incomplete (dr_def=$dr_def DispatchStep_count=$dispatch_count -- need >=2; STEP-03 requires the dry-run handler to invoke the same WorkerTick-equivalent code path -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "51. \$MAIN absent for D-10 OnDryRunClick scan (EXPECTED-RED until Plan 06-02)"
+    fail "51. \$MAIN absent for D-10 OnDryRunClick scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 52. D-17 + D-18 + D-19 OnSaveClick handler defined; extract its body
@@ -1899,13 +1911,13 @@ if [ -f "$MAIN" ]; then
         if [ "$os_ok" = 1 ]; then
             pass "52. D-17 + D-18 + D-19 OnSaveClick handler: State.Running guard + RegisterTriggers( call + SaveConfig( call + duplicate-trigger MsgBox YN (BIND-02..06 save+CRUD+duplicate-warn; D-19 tear-down+re-register on save)"
         else
-            p6red "52. D-17 / D-18 / D-19 OnSaveClick incomplete (EXPECTED-RED until Plan 06-02; OnSaveClick body MUST contain State.Running guard + RegisterTriggers( + SaveConfig( + a YN MsgBox for duplicate-trigger soft-warn per D-13)"
+            fail "52. D-17 / D-18 / D-19 OnSaveClick incomplete (OnSaveClick body MUST contain State.Running guard + RegisterTriggers( + SaveConfig( + a YN MsgBox for duplicate-trigger soft-warn per D-13 -- MUST-PASS as of Plan 06-03)"
         fi
     else
-        p6red "52. OnSaveClick() definition not found (EXPECTED-RED until Plan 06-02; D-17 save handler required for BIND-02..06)"
+        fail "52. OnSaveClick() definition not found (D-17 save handler required for BIND-02..06 -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "52. \$MAIN absent for D-17 OnSaveClick scan (EXPECTED-RED until Plan 06-02)"
+    fail "52. \$MAIN absent for D-17 OnSaveClick scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 53. D-11 + D-24 ValidateStep extension: step["enabled"] is Integer
@@ -1944,13 +1956,13 @@ if [ -f "$MAIN" ]; then
            && [ "$vs_no_boolean" = 1 ]; then
             pass "53. D-11 + D-24 ValidateStep probe: step.Has(\"enabled\") + is Integer + (== 0 || == 1) + throw ValueError aggregation (cJson BoolsAsInts := true per RESEARCH Pitfall 1; the WRONG shape \`is Boolean\` is FORBIDDEN; STEP-02 enable/disable schema)"
         else
-            p6red "53. D-11 / D-24 ValidateStep probe incomplete (EXPECTED-RED until Plan 06-02; vs_enabled_has=$vs_enabled_has is_Integer=$vs_is_integer zero_one=$vs_zero_one throw_ValueError=$vs_throw no_Boolean=$vs_no_boolean; the cJson-correct probe is \`is Integer && (val == 0 || val == 1)\`, NOT \`is Boolean\`)"
+            fail "53. D-11 / D-24 ValidateStep probe incomplete (vs_enabled_has=$vs_enabled_has is_Integer=$vs_is_integer zero_one=$vs_zero_one throw_ValueError=$vs_throw no_Boolean=$vs_no_boolean; the cJson-correct probe is \`is Integer && (val == 0 || val == 1)\`, NOT \`is Boolean\` -- MUST-PASS as of Plan 06-03)"
         fi
     else
-        p6red "53. ValidateStep() definition not found (EXPECTED-RED -- existing Phase-4 function; should exist already; investigate)"
+        fail "53. ValidateStep() definition not found (existing Phase-4 function; should exist already; investigate -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "53. \$MAIN absent for D-11 ValidateStep probe scan (EXPECTED-RED until Plan 06-02)"
+    fail "53. \$MAIN absent for D-11 ValidateStep probe scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 54. D-26 WorkerTick body: NEW enabled-skip line at TOP of for-loop
@@ -1986,13 +1998,13 @@ if [ -f "$MAIN" ]; then
            && [ "$enabled_skip_ln" -lt "$abort_gate_ln" ]; then
             pass "54. D-26 WorkerTick enabled-skip line at line $enabled_skip_ln lands ABOVE the D-12 abort gate at line $abort_gate_ln (STEP-02 skip-at-runtime; the D-12 State.Abort <-> DispatchStep adjacency from check 35 STAYS satisfied because the enabled-skip is a continue, not a new statement between State.Abort and DispatchStep)"
         else
-            p6red "54. D-26 WorkerTick enabled-skip placement wrong (EXPECTED-RED until Plan 06-02; enabled_skip_ln=$enabled_skip_ln abort_gate_ln=$abort_gate_ln; the enabled-skip MUST precede the State.Abort gate. A misplaced skip BELOW the State.Abort gate would still skip disabled steps but break the check-35 adjacency anchor by inserting a statement between State.Abort and DispatchStep)"
+            fail "54. D-26 WorkerTick enabled-skip placement wrong (enabled_skip_ln=$enabled_skip_ln abort_gate_ln=$abort_gate_ln; the enabled-skip MUST precede the State.Abort gate. A misplaced skip BELOW the State.Abort gate would still skip disabled steps but break the check-35 adjacency anchor by inserting a statement between State.Abort and DispatchStep -- MUST-PASS as of Plan 06-03)"
         fi
     else
-        p6red "54. WorkerTick() definition not found (EXPECTED-RED -- existing Phase-2/4/5 function; should exist already; investigate)"
+        fail "54. WorkerTick() definition not found (existing Phase-2/4/5 function; should exist already; investigate -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "54. \$MAIN absent for D-26 WorkerTick enabled-skip scan (EXPECTED-RED until Plan 06-02)"
+    fail "54. \$MAIN absent for D-26 WorkerTick enabled-skip scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 55. D-09 OnCaptureClick handler defined; invokes Phase-5 capture
@@ -2018,10 +2030,10 @@ if [ -f "$MAIN" ]; then
     if [ "$oc_def" = 1 ] && [ "$oc_tear" = 1 ] && [ "$oc_editor_mode" = 1 ]; then
         pass "55. D-09 OnCaptureClick handler + tear-down (Hotkey \"\$^+NumpadDot\", \"Off\") + editor-mode wrapper (UI.PendingCapture indicator state per RESEARCH §Open Q1 / Assumption A9 Option (c); preserves Phase-5 CaptureCoord byte-stable)"
     else
-        p6red "55. D-09 OnCaptureClick incomplete (EXPECTED-RED until Plan 06-02; oc_def=$oc_def tear_down=$oc_tear editor_mode_indicator=$oc_editor_mode; need OnCaptureClick handler + Phase-5 capture-key tear-down via Hotkey \"Off\" + UI.PendingCapture indicator for editor-mode capture-back-to-editor)"
+        fail "55. D-09 OnCaptureClick incomplete (oc_def=$oc_def tear_down=$oc_tear editor_mode_indicator=$oc_editor_mode; need OnCaptureClick handler + Phase-5 capture-key tear-down via Hotkey \"Off\" + UI.PendingCapture indicator for editor-mode capture-back-to-editor -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "55. \$MAIN absent for D-09 OnCaptureClick scan (EXPECTED-RED until Plan 06-02)"
+    fail "55. \$MAIN absent for D-09 OnCaptureClick scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 56. D-05 + D-24 ui.window read in LoadConfig + write in SaveConfig.
@@ -2035,10 +2047,10 @@ if [ -f "$MAIN" ]; then
     if [ "$ui_read" = 1 ] && [ "$ui_write" = 1 ]; then
         pass "56. D-05 + D-24 ui.window persistence: data[\"ui\"][\"window\"] read in LoadConfig + Cfg[\"ui\"][\"window\"] write in SaveConfig (BIND-07 window position survives across launches; additive backward-compat schema)"
     else
-        p6red "56. D-05 / D-24 ui.window persistence incomplete (EXPECTED-RED until Plan 06-02; ui_read=$ui_read ui_write=$ui_write; LoadConfig MUST read + SaveConfig MUST write the optional ui.window block)"
+        fail "56. D-05 / D-24 ui.window persistence incomplete (ui_read=$ui_read ui_write=$ui_write; LoadConfig MUST read + SaveConfig MUST write the optional ui.window block -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "56. \$MAIN absent for D-05 ui.window scan (EXPECTED-RED until Plan 06-02)"
+    fail "56. \$MAIN absent for D-05 ui.window scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 57. D-21 HooksLostMonitor SetTimer at 1 Hz + OnHooksStateChange
@@ -2059,10 +2071,10 @@ if [ -f "$MAIN" ]; then
     if [ "$hlm_def" = 1 ] && [ "$hlm_timer" = 1 ] && [ "$ohsc_call" = 1 ]; then
         pass "57. D-21 HooksLostMonitor SetTimer at 1 Hz + OnHooksStateChange callback (UI-01 hooks-lost tray surface + recovery; Phase-2 Watchdog body BYTE-STABLE per RESEARCH §Pattern 4 -- the new monitor is a SEPARATE SetTimer)"
     else
-        p6red "57. D-21 HooksLostMonitor incomplete (EXPECTED-RED until Plan 06-02; hlm_def=$hlm_def SetTimer_1000=$hlm_timer OnHooksStateChange_call=$ohsc_call; UI-01 + RESEARCH §Pattern 4 require a SEPARATE 1 Hz SetTimer polling State.HooksLost -- NOT a watchdog body edit)"
+        fail "57. D-21 HooksLostMonitor incomplete (hlm_def=$hlm_def SetTimer_1000=$hlm_timer OnHooksStateChange_call=$ohsc_call; UI-01 + RESEARCH §Pattern 4 require a SEPARATE 1 Hz SetTimer polling State.HooksLost -- NOT a watchdog body edit -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "57. \$MAIN absent for D-21 HooksLostMonitor scan (EXPECTED-RED until Plan 06-02)"
+    fail "57. \$MAIN absent for D-21 HooksLostMonitor scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 58. D-26 defence-in-depth: WorkerTick body envelope BYTE-STABLE
@@ -2106,13 +2118,13 @@ if [ -f "$MAIN" ]; then
         if [ "$env_ok" = 1 ]; then
             pass "58. D-26 defence-in-depth WorkerTick envelope: State.Running := true/false + State.Abort := false + try/finally + ReleaseHeldModifiers_Stub() + DispatchStep( + for idx, step in binding[\"steps\"] + the NEW enabled-skip line all present (Phase-4 D-13 + Phase-5 narrow for idx, step carve-out preserved; Phase-6 ADDS one line inside the envelope, not in it)"
         else
-            p6red "58. D-26 WorkerTick envelope token-set incomplete (EXPECTED-RED until Plan 06-02; one of the locked envelope tokens MISSING -- this is a Phase-4/5 byte-stability regression OR the Phase-6 enabled-skip line is not present)"
+            fail "58. D-26 WorkerTick envelope token-set incomplete (one of the locked envelope tokens MISSING -- this is a Phase-4/5 byte-stability regression OR the Phase-6 enabled-skip line is not present -- MUST-PASS as of Plan 06-03)"
         fi
     else
-        p6red "58. WorkerTick() definition not found (EXPECTED-RED -- existing function; investigate)"
+        fail "58. WorkerTick() definition not found (existing function; investigate -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "58. \$MAIN absent for D-26 WorkerTick envelope scan (EXPECTED-RED until Plan 06-02)"
+    fail "58. \$MAIN absent for D-26 WorkerTick envelope scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 # --- 59. D-16 + D-31 failed-step editor highlight from REAL trigger
@@ -2144,10 +2156,10 @@ if [ -f "$MAIN" ]; then
        && [ "$lfi" = 1 ] && [ "$lfr" = 1 ] && [ "$lfb" = 1 ]; then
         pass "59. D-16 + D-31 failed-step editor highlight from REAL trigger: OnStepFailureMonitor + SetTimer 500 ms + RecordStepFailure helper + UI.LastFailureIdx/Reason/BindingName side-channel (Phase-5 ReportStepFailure body BYTE-STABLE per M12; polling monitor preserves the Phase-5 region byte-freeze per RESEARCH Open Q2 RESOLVED)"
     else
-        p6red "59. D-16 / D-31 failed-step editor highlight incomplete (EXPECTED-RED until Plan 06-02; osfm_def=$osfm_def SetTimer_500=$osfm_timer RecordStepFailure=$rsf_def LastFailureIdx=$lfi LastFailureReason=$lfr LastFailureBindingName=$lfb; the locked path is polling SetTimer + UI side-channel + RecordStepFailure helper per D-31)"
+        fail "59. D-16 / D-31 failed-step editor highlight incomplete (osfm_def=$osfm_def SetTimer_500=$osfm_timer RecordStepFailure=$rsf_def LastFailureIdx=$lfi LastFailureReason=$lfr LastFailureBindingName=$lfb; the locked path is polling SetTimer + UI side-channel + RecordStepFailure helper per D-31 -- MUST-PASS as of Plan 06-03)"
     fi
 else
-    p6red "59. \$MAIN absent for D-16 / D-31 failed-step monitor scan (EXPECTED-RED until Plan 06-02)"
+    fail "59. \$MAIN absent for D-16 / D-31 failed-step monitor scan (MUST-PASS as of Plan 06-03 — Phase-6 source delivered)"
 fi
 
 echo "------------------------------------------------------------"
@@ -2186,65 +2198,59 @@ echo "MUST PASS too -- the Phase-5 wave-deferral (p5_red, introduced"
 echo "by Plan 05-01) is REMOVED. SC-9 a-f (Phase-5 ACT-02 + IMG-01..05"
 echo "+ STEP-04) behavior stays human_needed via the SC-9 section in"
 echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
-echo "As of Plan 06-01 (the Phase-6 substrate wave) checks 47-59 are"
-echo "EXPECTED-RED via the NEW p6_red counter; Plan 06-02 turns them"
-echo "green by landing the Phase-6 UI region (MainGui + tray + step"
-echo "ListView + dry-run + save + watchdog hook); Plan 06-03 finalizes"
-echo "them to MUST-PASS (mirroring the Plan 01-03 / 02-03 / 02.1-03 /"
-echo "03-03 / 04-03 / 05-03 finalize discipline). SC-10 a-h (BIND-01..07"
-echo "+ STEP-01..03 + UI-01) behavior stays human_needed via the SC-10"
-echo "section in docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
-# As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 / 04-03 / 05-03 nothing
-# is legitimately deferred for Phase 0/1/2/2.1/3/4/5: any remaining
-# `expected_red` RED is a genuinely-missing artifact (src/WinMouse.ahk
-# / build.bat / lib/cJson.ahk / lib/FindText.ahk absent) and is a
-# HARD failure; every Phase-2, Phase-2.1, Phase-3, Phase-4, AND
-# Phase-5 violation increments `fails`. The Phase-2.1
-# `p21red`/`p21_red` deferral counter + the `p21_delivered`
-# Plan-02.1-02 delivery sentinel that Plan 02.1-01 RE-INTRODUCED are
-# now REMOVED (Plan 02.1-03 finalize); the Phase-3 `p3red`/`p3_red`
-# deferral counter Plan 03-01 introduced is REMOVED (Plan 03-03
+echo "As of Plan 06-03 (the LAST Phase-6 wave AND the LAST v1"
+echo "finalize wave) all checks 47-59 MUST PASS too -- the Phase-6"
+echo "wave-deferral (p6_red, introduced by Plan 06-01) is REMOVED."
+echo "SC-10 a-h (Phase-6 BIND-01..07 + STEP-01..03 + UI-01) behavior"
+echo "stays human_needed via the SC-10 section in"
+echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
+echo "This is the LAST finalize wave of v1: there is NO wave-deferral"
+echo "for ANY phase."
+# As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 / 04-03 / 05-03 / 06-03
+# nothing is legitimately deferred for Phase 0/1/2/2.1/3/4/5/6: any
+# remaining `expected_red` RED is a genuinely-missing artifact (src/
+# WinMouse.ahk / build.bat / lib/cJson.ahk / lib/FindText.ahk absent)
+# and is a HARD failure; every Phase-2, Phase-2.1, Phase-3, Phase-4,
+# Phase-5, AND Phase-6 violation increments `fails`. The
+# Phase-2.1 `p21red`/`p21_red` deferral counter + the `p21_delivered`
+# Plan-02.1-02 delivery sentinel that Plan 02.1-01 RE-INTRODUCED were
+# REMOVED (Plan 02.1-03 finalize); the Phase-3 `p3red`/`p3_red`
+# deferral counter Plan 03-01 introduced was REMOVED (Plan 03-03
 # finalize); the Phase-4 `p4red`/`p4_red` deferral counter Plan 04-01
-# introduced is REMOVED (Plan 04-03 finalize); the Phase-5
-# `p5red`/`p5_red` deferral counter Plan 05-01 introduced is REMOVED
-# (Plan 05-03 finalize) -- checks 21-25, checks 26-30, checks 31-37,
-# AND checks 38-46 are ordinary mandatory checks counted in `fails`,
-# exactly like checks 12-20.
+# introduced was REMOVED (Plan 04-03 finalize); the Phase-5
+# `p5red`/`p5_red` deferral counter Plan 05-01 introduced was REMOVED
+# (Plan 05-03 finalize); the Phase-6 `p6red`/`p6_red` deferral counter
+# Plan 06-01 introduced is REMOVED (this plan, Plan 06-03 finalize)
+# -- checks 21-25, 26-30, 31-37, 38-46, AND 47-59 are ordinary
+# mandatory checks counted in `fails`, exactly like checks 12-20.
+# This is the LAST finalize wave of v1: there is NO wave-deferral
+# for ANY phase.
 if [ "$expected_red" -gt 0 ]; then
     echo "ERROR: $expected_red check(s) RED -- a required artifact is"
     echo "MISSING (src/WinMouse.ahk / build.bat / lib/cJson.ahk /"
     echo "lib/FindText.ahk). No check is wave-deferred as of Plan"
-    echo "01-03/02-03/02.1-03/03-03/04-03/05-03; treating this as a hard failure."
-fi
-if [ "$p6_red" -gt 0 ]; then
-    echo "PHASE 6: $p6_red check(s) EXPECTED-RED (Phase-6 source not yet"
-    echo "written; Plan 06-02 turns 47-59 green; Plan 06-03 finalizes them"
-    echo "by flipping p6red() -> fail() AND removing the p6_red mechanism,"
-    echo "mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 / Plan 03-03"
-    echo "26-30 / Plan 04-03 31-37 / Plan 05-03 38-46 finalize discipline)."
-    echo "This is NOT a failure -- p6_red does NOT enter the exit-0 gate"
-    echo "(the gate stays [ fails -eq 0 ] && [ expected_red -eq 0 ])."
+    echo "01-03/02-03/02.1-03/03-03/04-03/05-03/06-03; treating this as a hard failure."
 fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
-    echo "RESULT: ALL static checks 1-46 PASS (Phase-1 + Phase-2 +"
-    echo "Phase-2.1 + Phase-3 + Phase-4 + Phase-5 static contract met);"
-    echo "Phase-6 47-59 may be EXPECTED-RED via p6_red until Plan 06-02"
-    echo "lands (p6_red does NOT enter the exit-0 gate; finalized by Plan"
-    echo "06-03 to mirror the Phase-1 8-9 / Phase-2 12-20 / Phase-2.1"
-    echo "21-25 / Phase-3 26-30 / Phase-4 31-37 / Phase-5 38-46 finalize);"
-    echo "behavioral SCs stay human_needed -- NOT the gate. The Phase-2.1"
-    echo "behavioral gate is SC-6 (TRIG-05), the Phase-3 behavioral gate"
-    echo "is SC-7 a-e (ACT-04 + SC-2/3/4), the Phase-4 behavioral gate is"
-    echo "SC-8 a-d (ACT-01 + ACT-03 + ACT-05 + D-16), the Phase-5"
-    echo "behavioral gate is SC-9 a-f (ACT-02 + IMG-01..05 + STEP-04),"
-    echo "and the Phase-6 behavioral gate is SC-10 a-h (BIND-01..07 +"
-    echo "STEP-01..03 + UI-01) -- all in docs/PHASE2-TEST-PROTOCOL.md"
-    echo "(extended in place)."
+    echo "RESULT: ALL static checks 1-59 PASS (Phase-1 + Phase-2 +"
+    echo "Phase-2.1 + Phase-3 + Phase-4 + Phase-5 + Phase-6 static"
+    echo "contract met); there are NO EXPECTED-RED checks remaining for"
+    echo "ANY phase (the Phase-6 wave-deferral is finalized by Plan 06-03,"
+    echo "mirroring the Plan 01-03 8-9 / Plan 02-03 12-20 / Plan 02.1-03"
+    echo "21-25 / Plan 03-03 26-30 / Plan 04-03 31-37 / Plan 05-03 38-46"
+    echo "finalize); behavioral SCs stay human_needed -- NOT the gate."
+    echo "The Phase-2.1 behavioral gate is SC-6 (TRIG-05), the Phase-3"
+    echo "behavioral gate is SC-7 a-e (ACT-04 + SC-2/3/4), the Phase-4"
+    echo "behavioral gate is SC-8 a-d (ACT-01 + ACT-03 + ACT-05 + D-16),"
+    echo "the Phase-5 behavioral gate is SC-9 a-f (ACT-02 + IMG-01..05 +"
+    echo "STEP-04), and the Phase-6 behavioral gate is SC-10 a-h"
+    echo "(BIND-01..07 + STEP-01..03 + UI-01) -- all in"
+    echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
     exit 0
 else
     total=$((fails + expected_red))
     echo "RESULT: $total check(s) FAILED (fails=$fails, missing-artifact=$expected_red)."
-    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03/03-03/04-03/05-03 -- every"
+    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03/03-03/04-03/05-03/06-03 -- every"
     echo "failure above is a genuine contract violation that must be fixed."
     exit 1
 fi
