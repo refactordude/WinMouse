@@ -1955,23 +1955,38 @@ SetTrayState(state) {
 global UI_HooksLostPrev := false
 HooksLostMonitor() {
     global State, UI, UI_HooksLostPrev
-    if (State.HooksLost && !UI_HooksLostPrev) {
-        OnHooksStateChange("HooksLost")
-    } else if (!State.HooksLost && UI_HooksLostPrev) {
+    ; WR-03 FIX: increment HooksLostStreak on EVERY 1 Hz tick while
+    ; State.HooksLost remains true (not just on Armed -> HooksLost
+    ; transitions). The previous shape reset the streak to 0 on every
+    ; Armed transition, and because the watchdog re-arms hooks
+    ; defensively on every 3-second tick, transitions back to Armed
+    ; were the normal recovery path -- the streak counter never
+    ; reached 3 and the "3 consecutive re-arm failures" modal
+    ; (D-21 + SC-10g step 11) was effectively dead code.
+    ; New semantic: streak ticks UP every 1 Hz poll while HooksLost
+    ; is true and resets on transition back to Armed. The threshold
+    ; therefore fires at ~3 seconds of unrecovered loss -- the
+    ; operator-visible "watchdog cannot recover hooks" signal.
+    if (State.HooksLost) {
+        if (!UI_HooksLostPrev) {
+            OnHooksStateChange("HooksLost")
+        }
+        UI["HooksLostStreak"] := UI["HooksLostStreak"] + 1
+        if (UI["HooksLostStreak"] == 3) {
+            SetTimer(() => ShowHooksLostModal(), -1)
+        }
+    } else if (UI_HooksLostPrev) {
         OnHooksStateChange("Armed")
+        UI["HooksLostStreak"] := 0
     }
     UI_HooksLostPrev := State.HooksLost
 }
 OnHooksStateChange(newState) {
     global UI
+    ; WR-03 FIX: streak increment + modal trigger MOVED to
+    ; HooksLostMonitor so the threshold is reachable. This callback
+    ; now only handles the tray-icon state swap (D-21 + UI-01).
     SetTrayState(newState)
-    if (newState == "HooksLost") {
-        UI["HooksLostStreak"] := UI["HooksLostStreak"] + 1
-        if (UI["HooksLostStreak"] >= 3)
-            SetTimer(() => ShowHooksLostModal(), -1)
-    } else if (newState == "Armed") {
-        UI["HooksLostStreak"] := 0
-    }
 }
 ShowHooksLostModal() {
     MsgBox("WinMouse: the global keyboard hook could not be re-armed."
