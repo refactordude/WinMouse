@@ -639,6 +639,22 @@ ValidateStep(step, nm, idx) {
     t := step["type"]
     if !(t is String)
         throw ValueError("binding '" nm "': step " idx " 'type' is not a string")
+    ; --- NEW PHASE 6 PROBE (D-11 / D-24 / STEP-02 / RESEARCH Pitfall 1) ---
+    ; cJson decodes JSON true/false to AHK Integer 1/0 (BoolsAsInts := true
+    ; default; lib/cJson.ahk:47-53). The probe is `is Integer && (val == 0
+    ; || val == 1)`, NOT `is Boolean` -- `is Boolean` would FAIL on every
+    ; valid config (no Boolean class instance ever materializes from a
+    ; cJson decode). 06-RESEARCH.md Pitfall 1 documents the discipline
+    ; (mirrors Phase 4 / Phase 5 cJson-Integer inheritance). Diagnostic
+    ; preserves operator-facing "true or false" wording (the JSON shape
+    ; they hand-edit). Throw ValueError flows to the EXISTING Phase-2.1
+    ; aggregated bad .= MsgBox via the per-binding catch.
+    if step.Has("enabled") {
+        e := step["enabled"]
+        if !(e is Integer && (e == 0 || e == 1))
+            throw ValueError("binding '" nm "': step " idx " 'enabled' must be true or false")
+    }
+    ; --- END NEW PHASE 6 PROBE ---
     switch t {
         case "click":
             ValidateClickFields(step, nm, idx)
@@ -1045,6 +1061,18 @@ WorkerTick() {
                 && binding["steps"] is Array)
             return
         for idx, step in binding["steps"] {
+            ; --- NEW PHASE 6 SKIP LINE (D-26 / STEP-02 / RESEARCH Pitfall 1) ---
+            ; Lands at TOP of for-loop body, ABOVE the D-12 abort gate.
+            ; The `continue` exits this iteration BEFORE the State.Abort
+            ; gate runs, but for any non-skipped iteration the State.Abort
+            ; gate IS the immediately-preceding non-comment-non-blank
+            ; source line above DispatchStep -- so check 35's awk-anchor
+            ; (adjacency between State.Abort and DispatchStep) stays
+            ; satisfied. cJson decodes false as Integer 0 (Pitfall 1);
+            ; `step["enabled"] == 0` is the correct skip test.
+            if (step.Has("enabled") && step["enabled"] == 0)
+                continue
+            ; --- END NEW PHASE 6 SKIP LINE ---
             ; D-12 pre-step abort gate; SC-3 between-steps <=25 ms.
             ; Brace single-line `if (State.Abort) { break }` form: check
             ; 35's awk anchor walks backward from the DispatchStep( line
