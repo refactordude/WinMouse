@@ -1325,18 +1325,49 @@ else
     fail "39. lib/FindText.ahk MISSING (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; D-01 requires v2 branch v9.7+ vendored)"
 fi
 
-# --- 40. D-08 DispatchImage defined AND `case "image":` arm present in
+# --- 40. D-08 DispatchImage defined AND `case "image":` arm present INSIDE
 #         the DispatchStep switch. Anchor: function header for DispatchImage
-#         AND the literal `case "image":` token in source. -----------------
+#         AND a `case "image":` token that appears INSIDE the DispatchStep
+#         body (NOT just anywhere in source -- ValidateStep also has a
+#         `case "image":` arm, so an unscoped grep would falsely PASS if
+#         the DispatchStep arm were deleted; Plan 05-03 Task 2 F2 fixture
+#         exposed this under-anchored gap and triggered the Rule-1 auto-fix
+#         that scopes the case-arm scan to the DispatchStep body via the
+#         check-17/25/37 sanitize+brace-walk awk). -----------------------
 if [ -f "$MAIN" ]; then
     di_def=0
     image_case=0
     grep -qE '^[[:space:]]*DispatchImage\([^)]*\)[[:space:]]*\{' "$MAIN" && di_def=1
-    grep -qE 'case[[:space:]]+"image"[[:space:]]*:' "$MAIN" && image_case=1
+    # Extract DispatchStep body via brace-walk, then assert the case "image":
+    # arm lives inside.
+    ds_start=$(grep -nE '^[[:space:]]*DispatchStep\([^)]*\)[[:space:]]*\{' "$MAIN" | head -1 | cut -d: -f1 || true)
+    if [ -n "$ds_start" ]; then
+        ds_body=$(awk -v s="$ds_start" '
+            function sanitize(line) {
+                gsub(/"[^"]*"/, "\"\"", line)
+                if (match(line, /(^|[ \t])+;.*/))
+                    line = substr(line, 1, RSTART - 1)
+                return line
+            }
+            NR < s { next }
+            {
+                if (NR > s && $0 ~ /^[A-Za-z_][A-Za-z0-9_]*\(/) exit
+                c = sanitize($0)
+                n = gsub(/{/, "{", c); m = gsub(/}/, "}", c)
+                depth += n - m; print $0   # emit RAW line (case "..." needs
+                                           # the string literal intact); the
+                                           # depth walk uses the sanitized
+                                           # form internally.
+                if (started && depth <= 0) exit
+                if (n > 0) started = 1
+            }
+        ' "$MAIN")
+        printf '%s\n' "$ds_body" | grep -qE 'case[[:space:]]+"image"[[:space:]]*:' && image_case=1
+    fi
     if [ "$di_def" = 1 ] && [ "$image_case" = 1 ]; then
-        pass "40. D-08 DispatchImage defined + case \"image\": arm present in DispatchStep switch (Phase-5 dispatcher landing alongside Phase-4 helpers; D-08 chokepoint discipline)"
+        pass "40. D-08 DispatchImage defined + case \"image\": arm present INSIDE DispatchStep switch body (Phase-5 dispatcher landing alongside Phase-4 helpers; D-08 chokepoint discipline)"
     else
-        fail "40. D-08 DispatchImage / case \"image\": missing (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; got di_def=$di_def image_case=$image_case; Phase-5 dispatcher MUST be a single new helper alongside Phase-4 DispatchClick/DispatchType/DispatchWait/MouseBtnName)"
+        fail "40. D-08 DispatchImage / case \"image\": missing (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; got di_def=$di_def image_case=$image_case; Phase-5 dispatcher MUST be a single new helper alongside Phase-4 DispatchClick/DispatchType/DispatchWait/MouseBtnName; case \"image\": MUST live INSIDE DispatchStep body)"
     fi
 else
     fail "40. \$MAIN absent for D-08 DispatchImage scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
@@ -1362,7 +1393,17 @@ if [ -f "$MAIN" ]; then
     waitms_check=0
     anchor_check=0
     grep -qE '^[[:space:]]*ValidateImageFields\([^)]*\)[[:space:]]*\{' "$MAIN" && vif_def=1
-    grep -qE 'ValidateImageFields\(' "$MAIN" && vif_called=1
+    # vif_called must distinguish a CALL site from the function-header
+    # definition line (Plan 05-03 Task 2 F3 fixture exposed: an unscoped
+    # `grep ValidateImageFields\(` was satisfied by the def line alone,
+    # so deleting the call line in ValidateStep silently PASSed.
+    # Rule-1 auto-fix: count non-definition occurrences -- a line whose
+    # trailing token is `) {` is the definition; any other occurrence is
+    # a call site).
+    vif_total=$(grep -cE 'ValidateImageFields\(' "$MAIN" || true)
+    vif_def_lines=$(grep -cE '^[[:space:]]*ValidateImageFields\([^)]*\)[[:space:]]*\{' "$MAIN" || true)
+    vif_call_count=$((vif_total - vif_def_lines))
+    if [ "$vif_call_count" -ge 1 ]; then vif_called=1; fi
     grep -qE 'FileExist\(' "$MAIN" && file_exist_ok=1
     grep -qE '(is[[:space:]]+Float|is[[:space:]]+Integer)' "$MAIN" && tol_check=1
     grep -qE 'region\["[xywh]"\]|"region\.[xywh]"' "$MAIN" && region_check=1
@@ -1374,7 +1415,7 @@ if [ -f "$MAIN" ]; then
        && [ "$anchor_check" = 1 ]; then
         pass "41. D-12 ValidateImageFields defined + called + probes path/FileExist + tolerance is Float|Integer + region[xywh] + wait_ms + anchor center/topleft (V5 ASVS L1 input validation; folded into existing Phase-2.1 bad .= aggregation)"
     else
-        fail "41. D-12 ValidateImageFields incomplete (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; vif_def=$vif_def vif_called=$vif_called FileExist=$file_exist_ok tol=$tol_check region=$region_check wait_ms=$waitms_check anchor=$anchor_check; the validator MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path)"
+        fail "41. D-12 ValidateImageFields incomplete (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; vif_def=$vif_def vif_called=$vif_called vif_call_count=$vif_call_count FileExist=$file_exist_ok tol=$tol_check region=$region_check wait_ms=$waitms_check anchor=$anchor_check; the validator MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path; vif_called requires >=1 NON-definition call site)"
     fi
 else
     fail "41. \$MAIN absent for D-12 ValidateImageFields scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
