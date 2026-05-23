@@ -1353,18 +1353,16 @@ DispatchImage(step, idx) {
 
     ; --- Failure path (D-19 / D-20) -----------------------------------
     ; Reason is derived from the observed state at loop exit:
-    ;   no hit AND match_count == 0    -> "not_found"
-    ;   match_count >= 2               -> "ambiguous"
-    ;   match_count == 1 AND no hit    -> "timeout" (edge case;
-    ;                                     v1 conservatively reports as
-    ;                                     timeout for D-20)
+    ;   match_count >= 2  -> "ambiguous" (D-03 not-confidently-found)
+    ;   otherwise         -> "not_found" (covers match_count == 0 AND
+    ;                                     wait-timeout with no hits)
+    ; WR-02 fix: the prior `else -> "timeout"` branch was unreachable
+    ; (every code path that sets match_count := 1 also assigns `hit`,
+    ; so `!hit && match_count == 1` cannot occur). The "timeout"
+    ; literal is reserved for D-20 forward-compat but is NOT emitted
+    ; by the current loop.
     if (!hit) {
-        if (match_count == 0)
-            reason := "not_found"
-        else if (match_count >= 2)
-            reason := "ambiguous"
-        else
-            reason := "timeout"
+        reason := (match_count >= 2) ? "ambiguous" : "not_found"
         payload := Map(
             "path",        resolved,
             "tolerance",   tol,
