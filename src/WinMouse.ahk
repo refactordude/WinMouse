@@ -2387,12 +2387,30 @@ OnSaveClick(*) {
 
 ; ----- OnReloadConfig (D-20) -----
 OnReloadConfig(*) {
-    global State
+    global State, UI, NameEdit, ChkCtrl, ChkAlt, ChkShift, KeyDD, StepLV
     if (State.Running) {
         MsgBox("Cannot reload while a sequence is running.",
                "WinMouse -- Reload", 0x30)
         return
     }
+    ; WR-05 FIX: reset edit-mode state BEFORE reloading Cfg from disk.
+    ; Reload replaces Cfg with a fresh Map; the previous editor state
+    ; (UI.EditModel / UI.CurrentBinding / UI.SelectedStep + visible
+    ; editor controls) refers to bindings from the OLD Cfg and is
+    ; either stale (binding no longer exists in fresh Cfg) or aliased
+    ; to an unrelated binding at the same integer index. Subsequent
+    ; Apply / Save calls would corrupt the reloaded config -- mirror
+    ; OnCancelClick's clean-slate reset.
+    UI["EditModel"] := 0
+    UI["CurrentBinding"] := 0
+    UI["SelectedStep"] := 0
+    UI["Dirty"] := false
+    try NameEdit.Value := ""
+    ChkCtrl.Value := 0
+    ChkAlt.Value := 0
+    ChkShift.Value := 0
+    try KeyDD.Text := ""
+    try StepLV.Delete()
     LoadConfig(CfgPath)
     TearDownAllHotkeys()
     RegisterTriggers()
