@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v9.7
 milestone_name: milestone
-status: executing
-stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-05-22T23:56:01.647Z"
-last_activity: 2026-05-22
+status: verifying
+stopped_at: Completed 05-03-PLAN.md
+last_updated: "2026-05-23T00:11:59.959Z"
+last_activity: 2026-05-23
 progress:
   total_phases: 8
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 20
-  completed_plans: 19
-  percent: 95
+  completed_plans: 20
+  percent: 100
 ---
 
 # Project State
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 
 Phase: 05 (image-click-capture) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-05-22
+Status: Phase complete — ready for verification
+Last activity: 2026-05-23
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
 
@@ -76,6 +76,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 04 P03 | 8min | 2 tasks | 1 files |
 | Phase 05-image-click-capture P05-01 | 10min | 2 tasks | 3 files |
 | Phase 05-image-click-capture P05-02 | 25min | 2 tasks tasks | 2 files files |
+| Phase 05-image-click-capture P05-03 | 15 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -121,6 +122,9 @@ Recent decisions affecting current work:
 - [Phase 05-image-click-capture]: Plan 05-02 source delivery: 5 surgical inserts to src/WinMouse.ahk (one new #Include lib/FindText.ahk below Phase-1 byte-freeze, IsAbsolutePath helper, ValidateImageFields adjacent to ValidateClickFields + case 'image' arm in ValidateStep, CaptureCoord + RegisterCaptureKey + top-level call, narrow WorkerTick for-loop idx exemption + DispatchStep(step, idx) signature + case 'image' arm, DispatchImage + ReportStepFailure + FormatFailurePayload in Phase-4 dispatcher cluster). All 9 Phase-5 static checks 38-46 now PASS via p5red() (mechanism intact for Plan 05-03 finalize); Phase-1 md5 9268f2bf... frozen; Phase-2/3/4 byte freezes honored; 46 PASS + 0 RED + 0 FAIL; gate exits 0.
 - [Phase 05-image-click-capture]: Rule-1 auto-fix to scripts/check-foundation.sh check 30 regression guard: Plan 05-01 line 810's inc_count==cjson_inc test spuriously failed once Plan 05-02 added the FindText include. Plan 05-01 substrate did NOT update check 30 to account for its own successor. Extended check 30 to admit cjson_inc + findtext_inc as the canonical post-Phase-5 #Include surface; check 38 still anchors count==2 + both literal paths invariant (relaxation bounded). Minimal +9-line edit; checks 1-29 + 31-46 BYTE-IDENTICAL.
 - [Phase 05-image-click-capture]: FindText API surface LOCKED at execution time against vendored v9.1: plan-recommended FindText().PicLib(resolved) does NOT load PNG files in v9.1 (PicLib is a comment-string library lookup in this fork). The actual PNG-loading path is mode-5 ImageSearch route via PicInfo (vendored line ~850 LoadPicture(v)); locked txt := '##0 $ ' . resolved in DispatchImage. RESEARCH Pitfall 1 anticipated this; static gate check 40 anchors to DispatchImage existence + case image arm, NOT to loader name. Forward-compat with v9.7+ tag-bump preserved (negative err0 dilation idiom passed regardless).
+- [Phase 05-image-click-capture]: Plan 05-03 finalize: every p5red() in scripts/check-foundation.sh flipped to fail(); p5_red counter + p5red() helper + WAVE 0 Phase-5 substrate banner + informational PHASE 5 footer if-block all REMOVED entirely (not just renamed); mirrors Plan 02-03 / 02.1-03 / 03-03 / 04-03 finalize discipline; checks 38-46 are now ordinary MANDATORY checks counted in fails -- any missing/violating token forces exit 1. No remaining wave-deferral for ANY phase.
+- [Phase 05-image-click-capture]: Plan 05-03 Task 2: 6 off-tree negative-test fixtures (F1-F6, in /tmp NEVER committed) proved each new Phase-5 MUST-PASS check is load-bearing in its bad direction (F1 lib/FindText.ahk md5 drift -> check 39 FAIL; F2 drop DispatchStep case-image arm -> check 40 FAIL; F3 drop ValidateImageFields call -> check 41 FAIL; F4 drop NumpadDel registration -> check 42 FAIL; F5 drop FindText( from wait-loop -> check 44 FAIL; F6 change 0.05 ambiguity margin to 0.5 -> check 45 FAIL). Canonical src/WinMouse.ahk + lib/FindText.ahk byte-stable across full lifecycle.
+- [Phase 05-image-click-capture]: Plan 05-03 Rule-1 auto-fix to scripts/check-foundation.sh checks 40 + 41 anchors (F2 + F3 fixture-driven discovery, exactly per Plan 03-03 check 29 Rule-1 precedent): check 40 case-arm scan scoped to DispatchStep body via brace-walk (was unscoped, falsely PASSed because ValidateStep also has a case "image": arm); check 41 vif_called distinguished from vif_def via call-count subtraction (was satisfied by the function-header def line alone, falsely PASSed when the actual call was deleted). Both fixes preserve canonical 46/46 PASS and add bad-direction precision the fixtures expose.
 
 ### Pending Todos
 
@@ -139,6 +143,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-22T23:55:41.061Z
-Stopped at: Completed 05-02-PLAN.md
+Last session: 2026-05-23T00:11:59.939Z
+Stopped at: Completed 05-03-PLAN.md
 Resume file: None
