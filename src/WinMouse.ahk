@@ -2321,56 +2321,55 @@ OnSaveClick(*) {
                "WinMouse -- Save", 0x30)
         return
     }
-    ; WR-01 FIX: validate the in-progress edit BEFORE committing to Cfg.
-    ; A failed validation must leave Cfg.bindings UNCHANGED so a subsequent
-    ; close-save (WR-04) does not persist a dud the operator thought was
-    ; rejected.
-    if (UI["EditModel"] is Map) {
-        editNm := (UI["EditModel"].Has("name"))
-                  ? String(UI["EditModel"]["name"]) : "<unnamed>"
-        editBad := ""
+    ; WR-01R FIX: build the candidate next-state in a LOCAL Array; validate
+    ; the entire candidate in ONE pass; only mutate Cfg.bindings (via
+    ; CommitEditModelToCfg) AFTER the candidate validation passes. This
+    ; closes the partial-mutation window where the iter-1 WR-01 fix
+    ; validated UI.EditModel before commit but then ran a SECOND full-Cfg
+    ; pass AFTER commit (a corrupt-but-envelope-valid existing binding
+    ; could leave Cfg.bindings mutated when the operator-facing UX says
+    ; "save refused"). Spec literal: Cfg.bindings is NOT mutated before
+    ; validation succeeds.
+    candidate := []
+    existing := HasCfgBindings() ? GetCfgBindings() : []
+    isReplace := (UI["CurrentBinding"] is Integer
+                  && UI["CurrentBinding"] >= 1
+                  && UI["CurrentBinding"] <= existing.Length
+                  && UI["EditModel"] is Map)
+    isNew := (UI["CurrentBinding"] == "<new>" && UI["EditModel"] is Map)
+    i := 0
+    for b in existing {
+        i += 1
+        if (isReplace && i == UI["CurrentBinding"])
+            candidate.Push(UI["EditModel"])
+        else
+            candidate.Push(b)
+    }
+    if (isNew)
+        candidate.Push(UI["EditModel"])
+    ; ONE validation pass over the candidate; aggregate failures.
+    bad := ""
+    for b in candidate {
+        nm := (b is Map && b.Has("name")) ? String(b["name"]) : "<unnamed>"
         try {
-            ClassifyAndValidate(UI["EditModel"], editNm)
-            if (UI["EditModel"].Has("steps")
-                    && UI["EditModel"]["steps"] is Array) {
-                editIdx := 0
-                for editS in UI["EditModel"]["steps"] {
-                    editIdx += 1
-                    ValidateStep(editS, editNm, editIdx)
+            ClassifyAndValidate(b, nm)
+            if (b is Map && b.Has("steps") && b["steps"] is Array) {
+                idx := 0
+                for s in b["steps"] {
+                    idx += 1
+                    ValidateStep(s, nm, idx)
                 }
             }
         } catch as e {
-            editBad := e.Message
-        }
-        if (editBad != "") {
-            MsgBox("Cannot save -- validation failed:`n- " editBad,
-                   "WinMouse -- Save", 0x10)
-            return
-        }
-    }
-    CommitEditModelToCfg()
-    bad := ""
-    if HasCfgBindings() {
-        for b in GetCfgBindings() {
-            nm := (b is Map && b.Has("name")) ? String(b["name"]) : "<unnamed>"
-            try {
-                ClassifyAndValidate(b, nm)
-                if (b is Map && b.Has("steps") && b["steps"] is Array) {
-                    idx := 0
-                    for s in b["steps"] {
-                        idx += 1
-                        ValidateStep(s, nm, idx)
-                    }
-                }
-            } catch as e {
-                bad .= "`n- " e.Message
-            }
+            bad .= "`n- " e.Message
         }
     }
     if (bad != "") {
         MsgBox("Cannot save -- validation failed:" bad, "WinMouse -- Save", 0x10)
         return
     }
+    ; Validation passed; commit the EditModel to Cfg, then persist.
+    CommitEditModelToCfg()
     if (HasDuplicateTrigger()) {
         if (MsgBox("Binding shares a trigger with another binding."
                  . " Save anyway?", "WinMouse -- Save", "YN 0x30") = "No")
