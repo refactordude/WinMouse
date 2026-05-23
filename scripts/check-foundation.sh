@@ -1846,7 +1846,15 @@ fi
 #         literal in some form. ---------------------------------------
 if [ -f "$MAIN" ]; then
     step_lv=0
-    grep -qE 'MainGui\.Add\("ListView"[^)]*Checked[^)]*"#".*"Type".*"Summary"|MainGui\.Add\("ListView"[^)]*"#".*"Type".*"Summary"[^)]*' "$MAIN" && step_lv=1
+    # Rule-1 tightening (Plan 06-03 Task 2 F3 fixture discovery, exactly per
+    # Plan 03-03 check 29 / Plan 05-03 check 40 + 41 Rule-1 precedent):
+    # the previous regex had a second alternative (no-Checked) that made
+    # the Checked anchor vestigial -- the F3 fixture (drop Checked from
+    # StepLV declaration) passed the gate falsely. The tightened single-
+    # alternative regex REQUIRES Checked inside the MainGui.Add("ListView"
+    # ...) call. The supplementary whitespace-bounded Checked anchor is
+    # retained as a hardener.
+    grep -qE 'MainGui\.Add\("ListView"[^)]*Checked[^)]*"#".*"Type".*"Summary"' "$MAIN" && step_lv=1
     # Also require the Checked option appears in a ListView Add call (we
     # do not over-anchor to a specific MainGui.Add line in case the
     # variable name shifts; the body must just contain a ListView with
