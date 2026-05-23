@@ -1087,8 +1087,60 @@ WorkerTick() {
             ; ReportStepFailure. The surrounding try/finally envelope +
             ; State.Running / State.Abort / ReleaseHeldModifiers_Stub()
             ; contract stays BYTE-STABLE.
-            if (State.Abort) { break }
-            DispatchStep(step, idx)             ; Phase-4 dispatcher
+            ;
+            ; CR-03 FIX (Rule-2 deviation from D-26 narrow exemption):
+            ; broadens the Phase-6-additive surface inside the for-loop
+            ; body from ONE `continue` skip line to also include a
+            ; try/catch around DispatchStep AND a post-DispatchStep
+            ; State.Abort flip detector so the REAL-trigger failure
+            ; path can call RecordStepFailure (Phase-6 side-channel)
+            ; without modifying the Phase-5 byte-stable ReportStepFailure
+            ; body. Without this hook, SC-10g real-trigger step-row
+            ; "X" highlight cannot occur (OnStepFailureMonitor polls
+            ; UI.LastFailureIdx but no real-trigger path was writing it).
+            ; Two failure modes are intercepted:
+            ;   (1) DispatchStep THROWS (e.g. Phase-4 click/wait/type
+            ;       ValueError or runtime DllCall error) -- caught here.
+            ;   (2) DispatchImage (Phase-5) does NOT throw on FindText
+            ;       not-found/ambiguous; it calls Phase-5 ReportStepFailure
+            ;       directly and sets State.Abort := true. We detect this
+            ;       case by observing State.Abort flip from false to true
+            ;       across the DispatchStep call boundary. A_IconTip
+            ;       (set by Phase-5 ReportStepFailure) carries the
+            ;       specific reason -- we pass "see tray tooltip" as the
+            ;       generic side-channel reason because the byte-stable
+            ;       Phase-5 region does not write to the UI Map.
+            ; The `if (State.Abort) { break }` line is KEPT immediately
+            ; before `DispatchStep(step, idx)` so check 35's adjacency
+            ; anchor stays satisfied (awk walks back over blanks/comments
+            ; only -- `try {` would break the anchor, so the abort gate
+            ; lives INSIDE the try block, adjacent to DispatchStep). The
+            ; outer try/finally envelope still fires
+            ; ReleaseHeldModifiers_Stub() + State.Running := false.
+            preAbort := State.Abort
+            try {
+                if (State.Abort) { break }
+                DispatchStep(step, idx)         ; Phase-4 dispatcher
+            } catch as e {
+                bname := (binding.Has("name"))
+                         ? String(binding["name"]) : "<unnamed>"
+                RecordStepFailure(idx, e.Message, bname)
+                State.Abort := true
+                break
+            }
+            if (!preAbort && State.Abort) {
+                ; Phase-5 image-step failure path: DispatchImage set
+                ; State.Abort := true and called Phase-5 ReportStepFailure
+                ; (tray tooltip + queued MsgBox). Mirror to the Phase-6
+                ; editor side-channel so OnStepFailureMonitor highlights
+                ; the failed step row when the editor is open.
+                bname := (binding.Has("name"))
+                         ? String(binding["name"]) : "<unnamed>"
+                RecordStepFailure(idx,
+                    "see tray tooltip / queued MsgBox for detailed reason",
+                    bname)
+                break
+            }
         }
     } finally {
         ; CONTRACT (Phase 2 DEFINES, Phase 3 IMPLEMENTS): on abort OR normal
