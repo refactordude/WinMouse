@@ -27,19 +27,19 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Bindings Management
 
-- [ ] **BIND-01**: User can view a list of all bindings showing trigger combo, name, and step count
-- [ ] **BIND-02**: User can add a new binding
-- [ ] **BIND-03**: User can edit an existing binding
-- [ ] **BIND-04**: User can delete a binding
-- [ ] **BIND-05**: User can give each binding a name/label
-- [ ] **BIND-06**: Tool warns or rejects a new binding whose trigger duplicates an existing binding's trigger
-- [ ] **BIND-07**: Tool runs in the system tray with a popup window to manage bindings (open/exit, restore on click)
+- [x] **BIND-01**: User can view a list of all bindings showing trigger combo, name, and step count
+- [x] **BIND-02**: User can add a new binding
+- [x] **BIND-03**: User can edit an existing binding
+- [x] **BIND-04**: User can delete a binding
+- [x] **BIND-05**: User can give each binding a name/label
+- [x] **BIND-06**: Tool warns or rejects a new binding whose trigger duplicates an existing binding's trigger
+- [x] **BIND-07**: Tool runs in the system tray with a popup window to manage bindings (open/exit, restore on click)
 
 ### Step Builder
 
-- [ ] **STEP-01**: User can build an ordered step sequence for a binding (add, insert, delete, move up, move down)
-- [ ] **STEP-02**: User can enable/disable individual steps without deleting them (disabled steps are skipped at run time)
-- [ ] **STEP-03**: User can dry-run a binding's sequence from the editor without firing its hotkey
+- [x] **STEP-01**: User can build an ordered step sequence for a binding (add, insert, delete, move up, move down)
+- [x] **STEP-02**: User can enable/disable individual steps without deleting them (disabled steps are skipped at run time)
+- [x] **STEP-03**: User can dry-run a binding's sequence from the editor without firing its hotkey
 - [x] **STEP-04**: When a step fails, the tool reports which step failed and why
 
 ### Action Steps
@@ -60,7 +60,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Feedback
 
-- [ ] **UI-01**: The tray icon/tooltip indicates when a sequence is actively running
+- [x] **UI-01**: The tray icon/tooltip indicates when a sequence is actively running
 
 ## v2 Requirements
 
@@ -103,16 +103,16 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 | TRIG-04 | Phase 2 | Pending |
 | TRIG-05 | Phase 2.1 | Pending |
 | SAFE-01 | Phase 2 | Pending |
-| BIND-01 | Phase 6 | Pending |
-| BIND-02 | Phase 6 | Pending |
-| BIND-03 | Phase 6 | Pending |
-| BIND-04 | Phase 6 | Pending |
-| BIND-05 | Phase 6 | Pending |
-| BIND-06 | Phase 6 | Pending |
-| BIND-07 | Phase 6 | Pending |
-| STEP-01 | Phase 6 | Pending |
-| STEP-02 | Phase 6 | Pending |
-| STEP-03 | Phase 6 | Pending |
+| BIND-01 | Phase 6 | Complete |
+| BIND-02 | Phase 6 | Complete |
+| BIND-03 | Phase 6 | Complete |
+| BIND-04 | Phase 6 | Complete |
+| BIND-05 | Phase 6 | Complete |
+| BIND-06 | Phase 6 | Complete |
+| BIND-07 | Phase 6 | Complete |
+| STEP-01 | Phase 6 | Complete |
+| STEP-02 | Phase 6 | Complete |
+| STEP-03 | Phase 6 | Complete |
 | STEP-04 | Phase 5 | Complete |
 | ACT-01 | Phase 4 | Complete |
 | ACT-02 | Phase 5 | Complete |
@@ -124,7 +124,7 @@ Which phases cover which requirements. **Populated during roadmap creation.**
 | IMG-03 | Phase 5 | Complete |
 | IMG-04 | Phase 5 | Complete |
 | IMG-05 | Phase 5 | Complete |
-| UI-01 | Phase 6 | Pending |
+| UI-01 | Phase 6 | Complete |
 
 **Coverage:**
 - v1 requirements: 31 total

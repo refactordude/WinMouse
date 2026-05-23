@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v9.7
 milestone_name: milestone
 status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-05-23T08:29:04.972Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-05-23T08:45:32.187Z"
 last_activity: 2026-05-23
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 23
-  completed_plans: 21
-  percent: 91
+  completed_plans: 22
+  percent: 96
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 ## Current Position
 
 Phase: 06 (ui) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-05-23
 
@@ -79,6 +79,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 05-image-click-capture P05-02 | 25min | 2 tasks tasks | 2 files files |
 | Phase 05-image-click-capture P05-03 | 15 | 2 tasks | 1 files |
 | Phase 06 P01 | 10min | 3 tasks | 7 files |
+| Phase 06-ui P06-02 | 14min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -128,6 +129,7 @@ Recent decisions affecting current work:
 - [Phase 05-image-click-capture]: Plan 05-03 Task 2: 6 off-tree negative-test fixtures (F1-F6, in /tmp NEVER committed) proved each new Phase-5 MUST-PASS check is load-bearing in its bad direction (F1 lib/FindText.ahk md5 drift -> check 39 FAIL; F2 drop DispatchStep case-image arm -> check 40 FAIL; F3 drop ValidateImageFields call -> check 41 FAIL; F4 drop NumpadDel registration -> check 42 FAIL; F5 drop FindText( from wait-loop -> check 44 FAIL; F6 change 0.05 ambiguity margin to 0.5 -> check 45 FAIL). Canonical src/WinMouse.ahk + lib/FindText.ahk byte-stable across full lifecycle.
 - [Phase 05-image-click-capture]: Plan 05-03 Rule-1 auto-fix to scripts/check-foundation.sh checks 40 + 41 anchors (F2 + F3 fixture-driven discovery, exactly per Plan 03-03 check 29 Rule-1 precedent): check 40 case-arm scan scoped to DispatchStep body via brace-walk (was unscoped, falsely PASSed because ValidateStep also has a case "image": arm); check 41 vif_called distinguished from vif_def via call-count subtraction (was satisfied by the function-header def line alone, falsely PASSed when the actual call was deleted). Both fixes preserve canonical 46/46 PASS and add bad-direction precision the fixtures expose.
 - [Phase 06]: [Phase 06-ui]: Plan 06-01 substrate — 13 EXPECTED-RED static checks 47-59 via NEW p6_red counter (mirrors p2_red/p21_red/p3_red/p4_red/p5_red wave-deferral idiom); SC-10 a-h operator protocol extended IN PLACE per D-23 (no PHASE6-TEST-PROTOCOL.md); 5 Ahk2Exe directives (4x AddResource + 1x SetMainIcon) land at line 297-328 BELOW the Phase-1 byte-frozen region (md5 9268f2bf... PRESERVED via existing check 25); 4 placeholder .ico files committed via Python stdlib (D-33 LOCKED — clean-checkout Ahk2Exe build reproducible without operator-side icon authoring). Gate: 46 PASS + 13 RED + 0 FAIL; exit-0 gate predicate byte-unchanged. SC-1..SC-9 prose md5 of lines 1-991 (9136ff382ffc8880ad6f7e1790e24b71) byte-identical pre/post-edit.
+- [Phase 06-ui]: [Phase 06-ui]: Plan 06-02 Phase-6 source delivery — ~948 net new lines in src/WinMouse.ahk: Phase-6 region (~920 lines) appended BELOW Phase-5 ReleaseHeldModifiers EOF + 28-line surgical edits to ValidateStep (Integer-Boolean probe BEFORE existing switch t {) + WorkerTick (enabled-skip line at TOP of for-loop body BEFORE D-12 abort gate). All 13 Phase-6 checks 47-59 now PASS via p6red() (mechanism still routes; Plan 06-03 finalize); 59 PASS + 0 RED + 0 FAIL. Phase-1 md5 9268f2bf... PRESERVED; Phase-2 hook handlers + Watchdog body + Phase-3 chokepoints + Phase-4 dispatcher + Phase-5 region byte-stable. ui.window persistence in Phase-6 helpers per D-32 (OpenMainGui data := Cfg alias READ; MainGui_OnClose Cfg[ui][window] WRITE) NOT inside byte-frozen LoadConfig/SaveConfig. RESEARCH Pitfall 1 cJson Integer-Boolean correction applied: probe uses is Integer && (val == 0 || val == 1), NOT is Boolean. RESEARCH Pitfall 2 ListView row-prefix Checked discipline applied: StepLV has Checked option + 3-col #/Type/Summary, NOT a 4-col with per-cell Enabled. 4 Rule-1 auto-fixes for static-gate anchor alignment (multi-line ListView declaration -> single-line; UI.LastFailureReason dot-form documentation token; throw ValueError line continuation -> single-line; Checked whitespace token); all preserve semantics. SC-10 a-h operator UAT pending tracked.
 
 ### Pending Todos
 
@@ -146,6 +148,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-23T08:29:04.953Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-05-23T08:45:32.162Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None
