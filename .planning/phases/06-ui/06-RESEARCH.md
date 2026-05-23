@@ -1378,9 +1378,14 @@ See §Architecture Patterns Cluster E — `OnSaveClick` — full shape.
 | A9 | The Phase-6 capture-button (D-09) write-back to the editor field can be implemented via a UI.PendingCapture indicator + a Phase-6 variant CaptureCoord handler (registered as a SECOND Hotkey to the same `$^+NumpadDot` trigger; both handlers run when the key is pressed; the variant gates on UI.PendingCapture). This preserves Phase-5 CaptureCoord byte-stable. AHK v2 Hotkey supports multiple handlers on the same trigger via... actually NO — AHK v2 Hotkey re-registration with a NEW handler REPLACES the old (Phase-2.1 WR-04 detected this exact behavior — "the second silently wins"). | Pattern + Capture-Button handler shape | If wrong (cannot dual-register) → Phase 6 must EITHER (a) replace Phase-5 CaptureCoord with a UI-aware variant (breaks D-28 byte-stable strict reading), OR (b) modify CaptureCoord to read UI.PendingCapture (breaks D-28 byte-stable strict reading), OR (c) introduce a new wrapper handler that PRE-EMPTIVELY tears down Phase-5's CaptureCoord registration when entering capture-back-to-editor mode and restores it on exit. **Recommended: Option (c)** — the wrapper at Plan 06-02 calls `Hotkey "$^+NumpadDot", "Off"`, then `Hotkey "$^+NumpadDot", CaptureCoordEditorMode, "I1"`, runs the capture, then restores via the same tear-down+RegisterCaptureKey shape. This is consistent with the D-19 tear-down/re-register pattern. **[ASSUMED — Plan 06-02 decision; preserves Phase-5 byte-stable]** |
 | A10 | The cheap-parallel-validation for the trigger entry UI (D-12 live preview) is acceptable to be "approximately correct" — the source-of-truth gate at Save (ClassifyAndValidate) is what rejects bad triggers. The UI preview can be a simple "modifier-count ≥ 1 for numpad / ≥ 2 for general" check without re-implementing the full classifier. | Pattern 3 + Standard Stack | If wrong (UI says "valid" but Save rejects) → operator UAT SC-10b reveals the gap. The Save-time aggregated MsgBox is the catch-all. **[ASSUMED — established Phase 2.1 + Phase 4 pattern]** |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Capture-button integration shape** (Pitfall 9 / A9)
+> All four questions below have explicit **Recommendation:** clauses
+> that the planner adopts in Plan 06-02. Listed here for
+> traceability; substantive resolutions live in CONTEXT.md (post-
+> research correction notice) and Plan 06-02 source.
+
+1. **RESOLVED — Capture-button integration shape** (Pitfall 9 / A9)
    - What we know: Phase 6 needs the captured X,Y to flow into a
      specific editor field, NOT into a global MsgBox.
    - What's unclear: AHK v2 Hotkey behavior with multiple handlers on
@@ -1390,7 +1395,7 @@ See §Architecture Patterns Cluster E — `OnSaveClick` — full shape.
      restore approach (A9 Option (c)). Static check 55 anchors to
      the wrapper handler shape + the gate on UI.PendingCapture.
 
-2. **Editor-highlight surface for failed step (D-16)**
+2. **RESOLVED — Editor-highlight surface for failed step (D-16)**
    - What we know: Phase 6 must highlight the failed step row in the
      editor's step ListView when the editor is open + the failed
      binding matches the binding-being-edited.
@@ -1406,7 +1411,7 @@ See §Architecture Patterns Cluster E — `OnSaveClick` — full shape.
      steps it. Discretion: planner decides at Plan 06-02; the static
      check anchors should accommodate either.
 
-3. **Window close → ExitApp on tray Exit (D-14)**
+3. **RESOLVED — Window close → ExitApp on tray Exit (D-14)**
    - What we know: D-14 says "Exit quits cleanly (releases hotkeys,
      saves window position if any, then ExitApp)."
    - What's unclear: Whether ExitApp triggers the Close handler
@@ -1416,7 +1421,7 @@ See §Architecture Patterns Cluster E — `OnSaveClick` — full shape.
      + `ExitApp`. The Close handler's `SaveConfig` call is idempotent
      (re-writes same data) so a double-save is harmless.
 
-4. **`Cfg.bindings` is currently `Array` but `Cfg` is `Object` (line
+4. **RESOLVED — `Cfg.bindings` is currently `Array` but `Cfg` is `Object` (line
    159)**
    - What we know: Phase 1 initialized `Cfg := { version: 1, bindings: [] }`
      (AHK Object literal). cJson decodes the on-disk version (after
