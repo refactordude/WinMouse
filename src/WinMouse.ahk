@@ -2446,6 +2446,22 @@ DeterminePendingCaptureField() {
 }
 WriteCapturedCoordToEditor(field, cx, cy) {
     global MainGui
+    ; CR-01 FIX: region.w / region.h are EXTENTS (width and height in
+    ; pixels), NOT screen coordinates. The previous implementation wrote
+    ; the absolute cursor X into the W field and the absolute cursor Y
+    ; into the H field, producing 4-digit "widths" like 1280 when the
+    ; operator expected ~200, and the resulting region either missed
+    ; the template or covered the wrong rectangle ("a wrong click is
+    ; worse than no click" / SC-10e + SC-10h DPI round-trip).
+    ;
+    ; Two-stage region capture: stage 1 captures the top-left into
+    ; region.x / region.y; stage 2 captures the bottom-right corner --
+    ; W = cursor.x - region.x; H = cursor.y - region.y. The operator
+    ; FIRST focuses EditRegionX/Y and captures, THEN focuses EditRegionW
+    ; or EditRegionH and captures a SECOND point at the bottom-right.
+    ; If region.x or region.y is empty/zero/non-numeric, fall back to
+    ; clamping the captured pixel value to >= 1 (degenerate case --
+    ; documents the corner-capture protocol via the status bar hint).
     switch field {
         case "click.x":
             try MainGui["EditClickX"].Value := cx
@@ -2455,12 +2471,21 @@ WriteCapturedCoordToEditor(field, cx, cy) {
             try MainGui["EditClickY"].Value := cy
         case "image.region.x":
             try MainGui["EditRegionX"].Value := cx
-        case "image.region.y":
             try MainGui["EditRegionY"].Value := cy
-        case "image.region.w":
-            try MainGui["EditRegionW"].Value := cx
-        case "image.region.h":
-            try MainGui["EditRegionH"].Value := cy
+        case "image.region.y":
+            try MainGui["EditRegionX"].Value := cx
+            try MainGui["EditRegionY"].Value := cy
+        case "image.region.w", "image.region.h":
+            ; Compute extent from cursor position MINUS previously-
+            ; captured region top-left. Always update BOTH W and H so
+            ; the operator only needs to focus one of them for the
+            ; second-corner capture.
+            try {
+                rx := Integer(MainGui["EditRegionX"].Value + 0)
+                ry := Integer(MainGui["EditRegionY"].Value + 0)
+                MainGui["EditRegionW"].Value := Max(1, cx - rx)
+                MainGui["EditRegionH"].Value := Max(1, cy - ry)
+            }
         default:
             try MainGui["EditClickX"].Value := cx
             try MainGui["EditClickY"].Value := cy
