@@ -69,6 +69,29 @@ backward-compatible additive only).
 <decisions>
 ## Implementation Decisions
 
+> **NOTE (post-research correction, 2026-05-23):** Two decisions
+> below carry AHK/cJson API corrections from `06-RESEARCH.md` that
+> the planner MUST honor (these are AHK API constraints, NOT
+> preferences):
+>
+> 1. **D-11 / D-24 `step["enabled"]` Boolean probe:** cJson defaults
+>    to `BoolsAsInts := true` (lib/cJson.ahk:47-53), so JSON `true`/
+>    `false` decode to AHK `Integer 1`/`0`. The validator probe is
+>    `step["enabled"] is Integer && (val == 0 || val == 1)`, NOT
+>    `is Boolean`. Worker skip condition is `step["enabled"] == 0`
+>    (or `!step["enabled"]`).
+>
+> 2. **D-06 step ListView checkbox column:** AHK v2 ListView
+>    inherits SysListView32 and supports CHECKBOXES ONLY as a
+>    row-prefix (left of the row), not as a per-column control. The
+>    actual column set is therefore `#` / `Type` / `Summary` with
+>    `Checked` listed as a row-prefix option on the ListView. The
+>    Enabled status visualizes as a checked row prefix + the
+>    greyed-out row styling for disabled rows.
+>
+> Both corrections are picked up by Plan 06-02 verbatim; check 53
+> + check 54 anchors (D-22) reflect the corrected probe shape.
+
 ### Window Architecture & Bindings List (GA-1)
 - **D-01: Single top-level `Gui` window + tray icon click to open.**
   AHK v2 `Gui` window; closes back to tray on `X` (window not
