@@ -1810,6 +1810,15 @@ global TriggerPreview := MainGui.Add("Text", "x400 y75 w380 vEditPreview", "(no 
 ; Pattern: " Checked " row-prefix option per Pitfall 2 (whitespace anchors).
 global StepLV := MainGui.Add("ListView", "x400 y110 w380 h250 Checked", ["#","Type","Summary"])
 StepLV.OnEvent("Click", OnStepLVClick)
+; CR-02 FIX: AHK v2 ListView fires ItemCheck(LV, Row, Checked) when a
+; row's checkbox is toggled (separate from Click, which fires for row
+; selection). Without this wire, the Checked row-prefix toggles
+; visually but step["enabled"] in UI.EditModel never updates -- SC-10d
+; step 6 ("Verify config now contains `enabled: false` for the
+; disabled step") would FAIL silently. cJson decodes JSON booleans to
+; AHK Integer 0/1 (RESEARCH Pitfall 1 / D-11 / D-24), so the model
+; write coerces to Integer.
+StepLV.OnEvent("ItemCheck", OnStepItemCheck)
 
 ; ----- Per-step type-specific editor controls (D-08; shown/hidden on row click) -----
 global EditClickButton := MainGui.Add("DropDownList", "x400 y+5 w90 vEditClickButton Hidden",
@@ -2621,6 +2630,31 @@ OpenMainGui(*) {
         MainGui.Show(Format("x{1} y{2} w{3} h{4}", x, y, ww, hh))
     }
     PopulateBindingsLV()
+}
+
+; ----- CR-02 FIX: ItemCheck handler -- row-prefix checkbox toggle -----
+; Wires the visual checkbox state back to the in-memory model. Per AHK
+; v2 ListView event docs, the canonical signature is
+; ItemCheck(LV, Row, Checked) where Checked is 1 (checked) or 0
+; (unchecked). cJson BoolsAsInts := true (RESEARCH Pitfall 1 / D-11 /
+; D-24) -> persist as Integer 0/1 so the ValidateStep probe `is Integer
+; && (val == 0 || val == 1)` keeps passing. PopulateStepLV maps
+; `enabled == 0` to no "Check" row-prefix; default `enabled == 1`
+; (set by OnStepAddClick / OnStepInsertClick) renders Checked.
+OnStepItemCheck(LV, row, checked) {
+    global UI
+    if !(UI["EditModel"] is Map && UI["EditModel"].Has("steps")
+         && UI["EditModel"]["steps"] is Array)
+        return
+    if (row < 1 || row > UI["EditModel"]["steps"].Length)
+        return
+    step := UI["EditModel"]["steps"][row]
+    if !(step is Map)
+        return
+    ; checked may arrive as String "1"/"0", Integer 1/0, or Boolean from
+    ; some AHK builds -- coerce to Integer 0/1 explicitly.
+    step["enabled"] := (checked + 0 != 0) ? 1 : 0
+    UI["Dirty"] := true
 }
 
 ; ----- Step button handlers (STEP-01 / D-07) -----
