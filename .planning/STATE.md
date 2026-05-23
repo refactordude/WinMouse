@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v9.7
 milestone_name: milestone
-status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-05-23T08:45:32.187Z"
+status: verifying
+stopped_at: Completed 06-03-PLAN.md — v1 static contract DELIVERED
+last_updated: "2026-05-23T10:24:59.941Z"
 last_activity: 2026-05-23
 progress:
   total_phases: 8
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 23
-  completed_plans: 22
-  percent: 96
+  completed_plans: 23
+  percent: 100
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-05-18)
 
 Phase: 06 (ui) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-05-23
 
 Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01, 02, 02.1 — all with operator UAT pending)
@@ -80,6 +80,7 @@ Progress: [█████░░░░░] 50% (4 of 8 phases delivered: 00, 01,
 | Phase 05-image-click-capture P05-03 | 15 | 2 tasks | 1 files |
 | Phase 06 P01 | 10min | 3 tasks | 7 files |
 | Phase 06-ui P06-02 | 14min | 2 tasks | 1 files |
+| Phase 06 P03 | 22min | 2 tasks tasks | 1 file files |
 
 ## Accumulated Context
 
@@ -130,6 +131,8 @@ Recent decisions affecting current work:
 - [Phase 05-image-click-capture]: Plan 05-03 Rule-1 auto-fix to scripts/check-foundation.sh checks 40 + 41 anchors (F2 + F3 fixture-driven discovery, exactly per Plan 03-03 check 29 Rule-1 precedent): check 40 case-arm scan scoped to DispatchStep body via brace-walk (was unscoped, falsely PASSed because ValidateStep also has a case "image": arm); check 41 vif_called distinguished from vif_def via call-count subtraction (was satisfied by the function-header def line alone, falsely PASSed when the actual call was deleted). Both fixes preserve canonical 46/46 PASS and add bad-direction precision the fixtures expose.
 - [Phase 06]: [Phase 06-ui]: Plan 06-01 substrate — 13 EXPECTED-RED static checks 47-59 via NEW p6_red counter (mirrors p2_red/p21_red/p3_red/p4_red/p5_red wave-deferral idiom); SC-10 a-h operator protocol extended IN PLACE per D-23 (no PHASE6-TEST-PROTOCOL.md); 5 Ahk2Exe directives (4x AddResource + 1x SetMainIcon) land at line 297-328 BELOW the Phase-1 byte-frozen region (md5 9268f2bf... PRESERVED via existing check 25); 4 placeholder .ico files committed via Python stdlib (D-33 LOCKED — clean-checkout Ahk2Exe build reproducible without operator-side icon authoring). Gate: 46 PASS + 13 RED + 0 FAIL; exit-0 gate predicate byte-unchanged. SC-1..SC-9 prose md5 of lines 1-991 (9136ff382ffc8880ad6f7e1790e24b71) byte-identical pre/post-edit.
 - [Phase 06-ui]: [Phase 06-ui]: Plan 06-02 Phase-6 source delivery — ~948 net new lines in src/WinMouse.ahk: Phase-6 region (~920 lines) appended BELOW Phase-5 ReleaseHeldModifiers EOF + 28-line surgical edits to ValidateStep (Integer-Boolean probe BEFORE existing switch t {) + WorkerTick (enabled-skip line at TOP of for-loop body BEFORE D-12 abort gate). All 13 Phase-6 checks 47-59 now PASS via p6red() (mechanism still routes; Plan 06-03 finalize); 59 PASS + 0 RED + 0 FAIL. Phase-1 md5 9268f2bf... PRESERVED; Phase-2 hook handlers + Watchdog body + Phase-3 chokepoints + Phase-4 dispatcher + Phase-5 region byte-stable. ui.window persistence in Phase-6 helpers per D-32 (OpenMainGui data := Cfg alias READ; MainGui_OnClose Cfg[ui][window] WRITE) NOT inside byte-frozen LoadConfig/SaveConfig. RESEARCH Pitfall 1 cJson Integer-Boolean correction applied: probe uses is Integer && (val == 0 || val == 1), NOT is Boolean. RESEARCH Pitfall 2 ListView row-prefix Checked discipline applied: StepLV has Checked option + 3-col #/Type/Summary, NOT a 4-col with per-cell Enabled. 4 Rule-1 auto-fixes for static-gate anchor alignment (multi-line ListView declaration -> single-line; UI.LastFailureReason dot-form documentation token; throw ValueError line continuation -> single-line; Checked whitespace token); all preserve semantics. SC-10 a-h operator UAT pending tracked.
+- [Phase 06-ui]: Plan 06-03 finalize: every p6red() in scripts/check-foundation.sh flipped to fail(); p6_red counter + p6red() helper + leading WAVE 0 Phase-6 substrate banner + informational PHASE 6 footer if-block all REMOVED entirely (not just renamed); mirrors Plan 02-03 / 02.1-03 / 03-03 / 04-03 / 05-03 finalize discipline; checks 47-59 are now ordinary MANDATORY checks counted in fails — any missing/violating token forces exit 1. v1 STATIC contract COMPLETE: ALL 59 static checks across Phase 0/1/2/2.1/3/4/5/6 are MUST-PASS; no wave-deferral remains for ANY phase.
+- [Phase 06-ui]: Plan 06-03 Task 2: 13 off-tree negative-test fixtures (9 required F1-F8+F13 + 4 discretionary F9-F12 for full coverage of all 13 new Phase-6 checks 47-59) proved each check load-bearing in its bad direction. Rule-1 anchor tightening of check 50: dropped vestigial second regex alternative that made the Checked anchor non-load-bearing (F3 fixture discovery, mirrors Plan 03-03 check 29 / Plan 05-03 check 40+41 anchor-tightening precedent). Canonical src/WinMouse.ahk + lib/* + build.bat + docs/PHASE2-TEST-PROTOCOL.md + 4 icons byte-stable across the full fixture lifecycle. All fixture artifacts cleaned from /tmp; none committed.
 
 ### Pending Todos
 
@@ -148,6 +151,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-23T08:45:32.162Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-05-23T10:24:59.916Z
+Stopped at: Completed 06-03-PLAN.md — v1 static contract DELIVERED
 Resume file: None
