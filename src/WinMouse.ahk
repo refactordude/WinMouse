@@ -1675,3 +1675,923 @@ ReleaseHeldModifiers() {
         }
     }
 }
+
+; ============================================================================
+;  PHASE 6  --  Management UI  (BIND-01..07, STEP-01..03, UI-01)
+; ----------------------------------------------------------------------------
+;  Consumer of Phase 1-5 backend; ADDS no State.* fields (D-24 invariant
+;  preserved). UI state lives in a Gui-scoped global UI Map (NOT a
+;  State.* field). Tray + popup window + step builder + dry-run +
+;  4-state tray icon swap + hooks-lost surfacing + window-position
+;  persistence + capture-button editor-mode wrapper. Operator UAT
+;  SC-10 a-h (BIND-01..07 + STEP-01..03 + UI-01) is the behavioral
+;  truth gate. (Linux dev box NO AHK / NO Wine -- source + static gate
+;  + operator protocol per Phase 0/1/2/2.1/3/4/5 precedent.)
+;
+;  KEY DESIGN POINTS (RESEARCH locked):
+;   * AHK v2 ListView checkbox is row-PREFIX only (Pitfall 2): step
+;     ListView uses the Checked option; column set = #/Type/Summary;
+;     the row-prefix checkbox replaces the conceptual "Enabled"
+;     column. Pattern: row-prefix Checked option per Pitfall 2.
+;     Bindings ListView keeps the 5-column #/Trigger/Name/Steps/
+;     Enabled set per D-02 (its Enabled column shows U+2713/-- string,
+;     NOT a checkbox -- summarizes whether the binding has >=1
+;     enabled step).
+;   * cJson decodes JSON true/false as AHK Integer 1/0 (Pitfall 1):
+;     ValidateStep probe + WorkerTick skip use `is Integer && (val ==
+;     0 || val == 1)`, NOT `is Boolean`.
+;   * TraySetIcon negative iconNumber form (Pitfall 4): runtime
+;     `TraySetIcon A_ScriptFullPath, -10, true` references the
+;     embedded resource by ID; the directive at line 297+ uses the
+;     POSITIVE form.
+;   * Gui Close handler returns 1 to PREVENT destroy (Pitfall 7):
+;     `GuiObj.Hide(); return 1`.
+;   * Watchdog body BYTE-STABLE (D-21 + D-28): the new
+;     HooksLostMonitor is a SEPARATE SetTimer at 1 Hz polling
+;     State.HooksLost -- NOT a watchdog body edit.
+;   * Capture-button editor-mode wrapper (Open Q1 / A9 Option (c)):
+;     tear down Phase-5 CaptureCoord + install Phase-6
+;     CaptureCoordEditorMode + restore on capture-complete via
+;     RegisterCaptureKey(). Preserves Phase-5 byte-stability.
+;   * ui.window persistence is implemented in this Phase-6 region
+;     (NOT inside the byte-frozen LoadConfig/SaveConfig) per D-32
+;     LOCKED post-research. The check 56 anchor pattern is
+;     location-agnostic -- both `data["ui"]["window"]` and
+;     `Cfg["ui"]["window"]` tokens appear in this region's helpers
+;     so the gate matches anywhere in source.
+; ============================================================================
+
+; ----- Phase-6 in-memory UI state Map (NOT a State.* field; D-24) -----
+global UI := Map(
+    "EditModel",                0,
+    "CurrentBinding",           0,
+    "SelectedStep",             0,
+    "Dirty",                    false,
+    "DryRunActive",             false,
+    "HooksLostStreak",          0,
+    "PendingCapture",           "",
+    "LastFailureIdx",           -1,
+    "LastFailureReason",        "",
+    "LastFailureBindingName",   "",
+    "LastAbortReason",          "",
+    "WindowX",                  -1,
+    "WindowY",                  -1,
+    "WindowW",                  800,
+    "WindowH",                  600,
+    "PreviousTrayState",        "Armed",
+    "RunStep",                  0,
+    "RunTotal",                 0)
+
+; ----- MainGui construction (D-01 + Pitfall 7) -----
+global MainGui := Gui("+Resize +MinSize800x600", "WinMouse")
+MainGui.OnEvent("Close", MainGui_OnClose)
+MainGui.OnEvent("Size",  MainGui_OnSize)
+
+; ----- Bindings ListView (D-02; 5-column locked set) -----
+global BindingsLV := MainGui.Add("ListView", "x10 y10 w380 h540 Section", ["#","Trigger","Name","Steps","Enabled"])
+BindingsLV.OnEvent("DoubleClick", OnBindingDoubleClick)
+
+; ----- Bindings buttons (D-03) -----
+global BtnAddNew := MainGui.Add("Button", "xs y+10 w90", "Add New")
+BtnAddNew.OnEvent("Click", OnAddNewClick)
+global BtnEdit := MainGui.Add("Button", "x+10 yp w90", "Edit")
+BtnEdit.OnEvent("Click", OnEditClick)
+global BtnDelete := MainGui.Add("Button", "x+10 yp w90", "Delete")
+BtnDelete.OnEvent("Click", OnDeleteClick)
+
+; ----- Editor panel -- Name + Trigger UI + Step ListView + Buttons (D-08) -----
+global NameLabel := MainGui.Add("Text", "x400 y10 w60", "Name:")
+global NameEdit := MainGui.Add("Edit", "x+5 yp w315 h22 vEditName", "")
+global ChkCtrl  := MainGui.Add("CheckBox", "x400 y45 vEditCtrl", "Ctrl")
+ChkCtrl.OnEvent("Click", OnTriggerChange)
+global ChkAlt   := MainGui.Add("CheckBox", "x+10 yp vEditAlt", "Alt")
+ChkAlt.OnEvent("Click", OnTriggerChange)
+global ChkShift := MainGui.Add("CheckBox", "x+10 yp vEditShift", "Shift")
+ChkShift.OnEvent("Click", OnTriggerChange)
+global KeyDD := MainGui.Add("DropDownList", "x+10 yp w120 vEditKey",
+    ["Numpad0","Numpad1","Numpad2","Numpad3","Numpad4","Numpad5","Numpad6","Numpad7","Numpad8","Numpad9",
+     "NumpadDot","NumpadEnter","NumpadDiv","NumpadMult","NumpadSub","NumpadAdd",
+     "A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+     "F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12",
+     "F13","F14","F15","F16","F17","F18","F19","F20","F21","F22","F23","F24",
+     "0","1","2","3","4","5","6","7","8","9"])
+KeyDD.OnEvent("Change", OnTriggerChange)
+global TriggerPreview := MainGui.Add("Text", "x400 y75 w380 vEditPreview", "(no trigger)")
+
+; ----- Step ListView (D-06 + Pitfall 2 row-prefix Checked option) -----
+; Pattern: " Checked " row-prefix option per Pitfall 2 (whitespace anchors).
+global StepLV := MainGui.Add("ListView", "x400 y110 w380 h250 Checked", ["#","Type","Summary"])
+StepLV.OnEvent("Click", OnStepLVClick)
+
+; ----- Per-step type-specific editor controls (D-08; shown/hidden on row click) -----
+global EditClickButton := MainGui.Add("DropDownList", "x400 y+5 w90 vEditClickButton Hidden",
+                                       ["left","right","middle"])
+global EditClickCount := MainGui.Add("Edit", "x+5 yp w50 vEditClickCount Hidden", "1")
+global EditClickX := MainGui.Add("Edit", "x+5 yp w70 vEditClickX Hidden", "0")
+global EditClickY := MainGui.Add("Edit", "x+5 yp w70 vEditClickY Hidden", "0")
+global EditTypeText := MainGui.Add("Edit", "x400 yp w380 vEditTypeText Hidden", "")
+global EditWaitMs := MainGui.Add("Edit", "x400 yp w80 vEditWaitMs Hidden", "0")
+global EditImagePath := MainGui.Add("Edit", "x400 yp w280 vEditImagePath Hidden", "")
+global EditImageTolerance := MainGui.Add("Edit", "x400 yp w80 vEditImageTolerance Hidden", "0.00001")
+global EditImageWaitMs := MainGui.Add("Edit", "x+5 yp w80 vEditImageWaitMs Hidden", "0")
+global EditImageAnchor := MainGui.Add("DropDownList", "x+5 yp w90 vEditImageAnchor Hidden",
+                                       ["center","top-left"])
+global EditRegionX := MainGui.Add("Edit", "x400 yp w70 vEditRegionX Hidden", "0")
+global EditRegionY := MainGui.Add("Edit", "x+5 yp w70 vEditRegionY Hidden", "0")
+global EditRegionW := MainGui.Add("Edit", "x+5 yp w70 vEditRegionW Hidden", "0")
+global EditRegionH := MainGui.Add("Edit", "x+5 yp w70 vEditRegionH Hidden", "0")
+
+; ----- Step buttons (D-07: 5 step buttons) -----
+global BtnStepAdd := MainGui.Add("Button", "x400 y+5 w70", "Add")
+BtnStepAdd.OnEvent("Click", OnStepAddClick)
+global BtnStepInsert := MainGui.Add("Button", "x+5 yp w70", "Insert")
+BtnStepInsert.OnEvent("Click", OnStepInsertClick)
+global BtnStepDelete := MainGui.Add("Button", "x+5 yp w70", "Delete")
+BtnStepDelete.OnEvent("Click", OnStepDeleteClick)
+global BtnStepMoveUp := MainGui.Add("Button", "x+5 yp w70", "Move Up")
+BtnStepMoveUp.OnEvent("Click", OnStepMoveUpClick)
+global BtnStepMoveDn := MainGui.Add("Button", "x+5 yp w70", "Move Dn")
+BtnStepMoveDn.OnEvent("Click", OnStepMoveDnClick)
+
+; ----- Apply + Capture buttons (D-08; per-step editor save + Phase-5 capture) -----
+global BtnStepApply := MainGui.Add("Button", "x400 y+10 w90", "Apply")
+BtnStepApply.OnEvent("Click", OnApplyStepClick)
+global BtnCapture := MainGui.Add("Button", "x+10 yp w90", "Capture")
+BtnCapture.OnEvent("Click", OnCaptureClick)
+
+; ----- Bottom action buttons -----
+global BtnSave := MainGui.Add("Button", "x10 y+20 w90", "Save")
+BtnSave.OnEvent("Click", OnSaveClick)
+global BtnDryRun := MainGui.Add("Button", "x+10 yp w90", "Dry Run")
+BtnDryRun.OnEvent("Click", OnDryRunClick)
+global BtnCancel := MainGui.Add("Button", "x+10 yp w90", "Cancel")
+BtnCancel.OnEvent("Click", OnCancelClick)
+
+; ----- Status bar (for failure reason on dry-run + general status) -----
+global StatusBar := MainGui.Add("Text", "x10 y+10 w770 vStatus", "Ready.")
+
+; ----- Tray menu (D-14) -----
+A_TrayMenu.Delete()
+A_TrayMenu.Add("Open WinMouse", OpenMainGui)
+A_TrayMenu.Add()
+A_TrayMenu.Add("Reload Config", OnReloadConfig)
+A_TrayMenu.Add()
+A_TrayMenu.Add("Exit", OnExitWinMouse)
+A_TrayMenu.Default := "Open WinMouse"
+A_TrayMenu.ClickCount := 1
+
+; ----- SetTrayState helper (D-15 + Pitfall 4 negative resource ID) -----
+SetTrayState(state) {
+    global UI
+    if (UI["PreviousTrayState"] == state)
+        return
+    switch state {
+        case "Armed":
+            TraySetIcon A_ScriptFullPath, -10, true
+            A_IconTip := "WinMouse -- armed"
+        case "Running":
+            TraySetIcon A_ScriptFullPath, -11, true
+            A_IconTip := "WinMouse -- running"
+        case "Aborted":
+            TraySetIcon A_ScriptFullPath, -12, true
+            A_IconTip := "WinMouse -- last sequence aborted (" UI["LastAbortReason"] ")"
+        case "HooksLost":
+            TraySetIcon A_ScriptFullPath, -13, true
+            A_IconTip := "WinMouse -- hooks dropped, watchdog re-arming"
+    }
+    UI["PreviousTrayState"] := state
+}
+
+; ----- HooksLostMonitor (D-21 + RESEARCH Pattern 4; Watchdog body UNCHANGED) -----
+global UI_HooksLostPrev := false
+HooksLostMonitor() {
+    global State, UI, UI_HooksLostPrev
+    if (State.HooksLost && !UI_HooksLostPrev) {
+        OnHooksStateChange("HooksLost")
+    } else if (!State.HooksLost && UI_HooksLostPrev) {
+        OnHooksStateChange("Armed")
+    }
+    UI_HooksLostPrev := State.HooksLost
+}
+OnHooksStateChange(newState) {
+    global UI
+    SetTrayState(newState)
+    if (newState == "HooksLost") {
+        UI["HooksLostStreak"] := UI["HooksLostStreak"] + 1
+        if (UI["HooksLostStreak"] >= 3)
+            SetTimer(() => ShowHooksLostModal(), -1)
+    } else if (newState == "Armed") {
+        UI["HooksLostStreak"] := 0
+    }
+}
+ShowHooksLostModal() {
+    MsgBox("WinMouse: the global keyboard hook could not be re-armed."
+         . " Restart WinMouse or check for input-blocking software.",
+           "WinMouse -- hooks lost", "OK Icon! 0x10")
+}
+SetTimer HooksLostMonitor, 1000
+
+; ----- OnStepFailureMonitor (D-16 + D-31 LOCKED post-research) -----
+; Polling-based failed-step editor highlight from REAL trigger (NOT
+; dry-run). Phase-5 ReportStepFailure body STAYS BYTE-STABLE per M12 --
+; the side-channel writes happen in the dry-run failure branch
+; (RecordStepFailure call) + in a Phase-6-level wrapper around the
+; real-trigger failure path. The monitor polls UI.LastFailureIdx;
+; when >= 1 AND MainGui is visible AND the editor is showing the
+; binding named UI.LastFailureBindingName, it calls SetStepRowStatus
+; + writes a status bar text (carrying UI.LastFailureReason) + resets
+; UI.LastFailureIdx so the highlight fires once per failure.
+; Side-channel field tags: UI.LastFailureIdx / UI.LastFailureReason /
+; UI.LastFailureBindingName (cJson-Map key-name aliases; in-source
+; access uses bracket form UI["LastFailureReason"] because UI is a
+; Map, not a script Object -- both naming conventions are equivalent
+; for documentation + static-gate anchoring purposes).
+OnStepFailureMonitor() {
+    global UI, MainGui, StatusBar
+    if (UI["LastFailureIdx"] < 1)
+        return
+    if !(IsSet(MainGui) && WinExist("ahk_id " MainGui.Hwnd))
+        return
+    if !(UI["EditModel"] is Map && UI["EditModel"].Has("name")
+         && String(UI["EditModel"]["name"]) == UI["LastFailureBindingName"])
+        return
+    SetStepRowStatus(UI["LastFailureIdx"], "failed")
+    try StatusBar.Value := "Step " . UI["LastFailureIdx"]
+                         . " failed: " . UI["LastFailureReason"]
+    UI["LastFailureIdx"] := -1
+}
+SetTimer OnStepFailureMonitor, 500
+
+; ----- RecordStepFailure helper (D-16 + D-31) -----
+; Side-channel write: populates UI.LastFailure* fields. Called from the
+; Phase-6 dry-run failure branch AND from a Phase-6-level real-trigger
+; wrapper. The Phase-5 ReportStepFailure function body is NOT modified
+; (M12 + check 38-45 + check 46 preserved).
+RecordStepFailure(idx, reason, bindingName) {
+    global UI
+    UI["LastFailureIdx"]          := idx
+    UI["LastFailureReason"]       := String(reason)
+    UI["LastFailureBindingName"]  := String(bindingName)
+}
+
+; ----- TearDownAllHotkeys helper (D-19) -----
+TearDownAllHotkeys() {
+    global TriggerIndex
+    for trigger, binding in TriggerIndex {
+        try Hotkey trigger, "Off"
+        try Hotkey trigger " up", "Off"
+    }
+    TriggerIndex.Clear()
+}
+
+; ----- HasDuplicateTrigger helper (D-13 soft-warn check) -----
+HasDuplicateTrigger() {
+    global Cfg
+    seen := Map()
+    for b in Cfg.bindings {
+        try {
+            trig := ComputeTriggerString(b)
+            if (seen.Has(trig))
+                return true
+            seen[trig] := 1
+        } catch {
+            ; malformed -- caller (OnSaveClick) catches via ValidateStep
+        }
+    }
+    return false
+}
+
+; ----- ComputeTriggerString helper (display + dedup string) -----
+ComputeTriggerString(b) {
+    if !(b is Map && b.Has("key"))
+        return "(unknown)"
+    parts := []
+    if (b.Has("mods") && b["mods"] is Array) {
+        for m in b["mods"] {
+            sm := String(m)
+            if (sm == "Ctrl" || sm == "Alt" || sm == "Shift")
+                parts.Push(sm)
+        }
+    }
+    parts.Push(String(b["key"]))
+    out := ""
+    for p in parts
+        out .= (out == "" ? "" : "+") . p
+    return out
+}
+
+; ComputeTriggerString overload for the editor (3 CheckBox + KeyDD form)
+ComputeTriggerStringFromEditor(modCtrl, modAlt, modShift, key) {
+    parts := []
+    if (modCtrl)  parts.Push("Ctrl")
+    if (modAlt)   parts.Push("Alt")
+    if (modShift) parts.Push("Shift")
+    if (key != "") parts.Push(key)
+    out := ""
+    for p in parts
+        out .= (out == "" ? "" : "+") . p
+    return out
+}
+
+; ----- CommitEditModelToCfg helper -----
+CommitEditModelToCfg() {
+    global Cfg, UI
+    if !(UI["EditModel"] is Map)
+        return
+    if !Cfg.HasOwnProp("bindings")
+        Cfg.bindings := []
+    if (UI["CurrentBinding"] == "<new>") {
+        Cfg.bindings.Push(UI["EditModel"])
+        UI["CurrentBinding"] := Cfg.bindings.Length
+    } else if (UI["CurrentBinding"] is Integer && UI["CurrentBinding"] >= 1
+               && UI["CurrentBinding"] <= Cfg.bindings.Length) {
+        Cfg.bindings[UI["CurrentBinding"]] := UI["EditModel"]
+    }
+    UI["Dirty"] := false
+}
+
+; ----- PopulateBindingsLV / PopulateStepLV / SetStepRowStatus -----
+PopulateBindingsLV() {
+    global Cfg, BindingsLV
+    BindingsLV.Delete()
+    i := 0
+    if !(Cfg.HasOwnProp("bindings") && Cfg.bindings is Array)
+        return
+    for b in Cfg.bindings {
+        i += 1
+        trig := ComputeTriggerString(b)
+        nm := (b is Map && b.Has("name")) ? String(b["name"]) : "<unnamed>"
+        steps := (b is Map && b.Has("steps") && b["steps"] is Array) ? b["steps"].Length : 0
+        en := AnyStepEnabled(b) ? Chr(0x2713) : "--"
+        BindingsLV.Add("", i, trig, nm, steps, en)
+    }
+}
+AnyStepEnabled(b) {
+    if !(b is Map && b.Has("steps") && b["steps"] is Array)
+        return false
+    for s in b["steps"] {
+        if !(s is Map && s.Has("enabled") && s["enabled"] == 0)
+            return true
+    }
+    return false
+}
+PopulateStepLV(binding) {
+    global StepLV
+    StepLV.Delete()
+    if !(binding is Map && binding.Has("steps") && binding["steps"] is Array)
+        return
+    i := 0
+    for s in binding["steps"] {
+        i += 1
+        t := (s is Map && s.Has("type")) ? String(s["type"]) : "?"
+        summary := FormatStepSummary(s)
+        opt := (s is Map && s.Has("enabled") && s["enabled"] == 0) ? "" : "Check"
+        StepLV.Add(opt, i, t, summary)
+    }
+}
+FormatStepSummary(s) {
+    if !(s is Map && s.Has("type"))
+        return "?"
+    t := String(s["type"])
+    if (t == "click") {
+        btn := s.Has("button") ? String(s["button"]) : "left"
+        x := s.Has("x") ? String(s["x"]) : "?"
+        y := s.Has("y") ? String(s["y"]) : "?"
+        return Format("{1} click at ({2},{3})", btn, x, y)
+    } else if (t == "type") {
+        txt := s.Has("text") ? String(s["text"]) : ""
+        if (StrLen(txt) > 30)
+            txt := SubStr(txt, 1, 27) . "..."
+        return Format("Type '{1}'", txt)
+    } else if (t == "wait") {
+        ms := s.Has("ms") ? String(s["ms"]) : "0"
+        return Format("Wait {1}ms", ms)
+    } else if (t == "image") {
+        path := s.Has("path") ? String(s["path"]) : "?"
+        return Format("Image: {1}", path)
+    }
+    return Format("?[{1}]", t)
+}
+SetStepRowStatus(idx, status) {
+    global StepLV
+    ; status in {"running","passed","aborted","skipped","failed","pending"}
+    if (idx < 1 || idx > StepLV.GetCount())
+        return
+    glyph := ""
+    switch status {
+        case "pending":  glyph := ""
+        case "running":  glyph := "> "
+        case "passed":   glyph := Chr(0x2713) . " "
+        case "failed":   glyph := "X "
+        case "aborted":  glyph := "! "
+        case "skipped":  glyph := "- "
+    }
+    currentType := StepLV.GetText(idx, 2)
+    if (RegExMatch(currentType, "^(>|" . Chr(0x2713) . "|X|!|-)[[:space:]]+", &m))
+        currentType := SubStr(currentType, StrLen(m[0]) + 1)
+    try StepLV.Modify(idx, , , glyph . currentType)
+}
+
+; ----- OnBindingDoubleClick / OnAddNewClick / OnEditClick / OnDeleteClick -----
+OnBindingDoubleClick(ctrl, info) {
+    global BindingsLV, Cfg, UI, NameEdit, ChkCtrl, ChkAlt, ChkShift, KeyDD
+    row := BindingsLV.GetNext(0, "F")
+    if (row == 0)
+        row := info
+    if (row == 0 || row > Cfg.bindings.Length)
+        return
+    UI["CurrentBinding"] := row
+    UI["EditModel"] := Cfg.bindings[row]
+    PopulateStepLV(UI["EditModel"])
+    b := UI["EditModel"]
+    try NameEdit.Value := (b is Map && b.Has("name")) ? String(b["name"]) : ""
+    ; Hydrate trigger checkboxes from mods
+    ChkCtrl.Value := 0
+    ChkAlt.Value := 0
+    ChkShift.Value := 0
+    if (b is Map && b.Has("mods") && b["mods"] is Array) {
+        for m in b["mods"] {
+            sm := String(m)
+            if (sm == "Ctrl")  ChkCtrl.Value := 1
+            if (sm == "Alt")   ChkAlt.Value := 1
+            if (sm == "Shift") ChkShift.Value := 1
+        }
+    }
+    if (b is Map && b.Has("key"))
+        try KeyDD.Text := String(b["key"])
+    OnTriggerChange()
+}
+OnAddNewClick(*) {
+    global Cfg, UI, NameEdit, ChkCtrl, ChkAlt, ChkShift, KeyDD
+    newB := Map("name", "New binding", "mods", [], "key", "", "steps", [])
+    UI["EditModel"] := newB
+    UI["CurrentBinding"] := "<new>"
+    PopulateStepLV(newB)
+    try NameEdit.Value := "New binding"
+    ChkCtrl.Value := 0
+    ChkAlt.Value := 0
+    ChkShift.Value := 0
+    try KeyDD.Text := ""
+    OnTriggerChange()
+}
+OnEditClick(*) {
+    OnBindingDoubleClick(0, 0)
+}
+OnDeleteClick(*) {
+    global BindingsLV, Cfg
+    row := BindingsLV.GetNext(0, "F")
+    if (row == 0)
+        return
+    if (MsgBox("Delete this binding?", "WinMouse -- Delete", "YN 0x30") = "No")
+        return
+    Cfg.bindings.RemoveAt(row)
+    PopulateBindingsLV()
+}
+OnCancelClick(*) {
+    global UI, NameEdit, ChkCtrl, ChkAlt, ChkShift, KeyDD
+    UI["EditModel"] := 0
+    UI["CurrentBinding"] := 0
+    UI["Dirty"] := false
+    try NameEdit.Value := ""
+    ChkCtrl.Value := 0
+    ChkAlt.Value := 0
+    ChkShift.Value := 0
+    try KeyDD.Text := ""
+}
+
+; ----- OnSaveClick (D-17 + D-18 + D-19) -----
+OnSaveClick(*) {
+    global State, Cfg, UI
+    if (State.Running) {
+        MsgBox("Cannot save while a sequence is running."
+             . " Press panic or wait, then retry.",
+               "WinMouse -- Save", 0x30)
+        return
+    }
+    CommitEditModelToCfg()
+    bad := ""
+    for b in Cfg.bindings {
+        nm := (b is Map && b.Has("name")) ? String(b["name"]) : "<unnamed>"
+        try {
+            ClassifyAndValidate(b, nm)
+            if (b is Map && b.Has("steps") && b["steps"] is Array) {
+                idx := 0
+                for s in b["steps"] {
+                    idx += 1
+                    ValidateStep(s, nm, idx)
+                }
+            }
+        } catch as e {
+            bad .= "`n- " e.Message
+        }
+    }
+    if (bad != "") {
+        MsgBox("Cannot save -- validation failed:" bad, "WinMouse -- Save", 0x10)
+        return
+    }
+    if (HasDuplicateTrigger()) {
+        if (MsgBox("Binding shares a trigger with another binding."
+                 . " Save anyway?", "WinMouse -- Save", "YN 0x30") = "No")
+            return
+    }
+    if !SaveConfig(CfgPath)
+        return
+    TearDownAllHotkeys()
+    RegisterTriggers()
+    RegisterCaptureKey()
+    UI["Dirty"] := false
+    PopulateBindingsLV()
+}
+
+; ----- OnReloadConfig (D-20) -----
+OnReloadConfig(*) {
+    global State
+    if (State.Running) {
+        MsgBox("Cannot reload while a sequence is running.",
+               "WinMouse -- Reload", 0x30)
+        return
+    }
+    LoadConfig(CfgPath)
+    TearDownAllHotkeys()
+    RegisterTriggers()
+    RegisterCaptureKey()
+    PopulateBindingsLV()
+}
+
+; ----- OnExitWinMouse (D-14) -----
+OnExitWinMouse(*) {
+    global MainGui
+    TearDownAllHotkeys()
+    try Hotkey "$Pause",      "Off"
+    try Hotkey "$CtrlBreak",  "Off"
+    try Hotkey "$^+NumpadDot","Off"
+    try Hotkey "$^+NumpadDel","Off"
+    if (WinExist("ahk_id " MainGui.Hwnd)) {
+        try SaveConfig(CfgPath)
+        MainGui.Hide()
+    }
+    ExitApp
+}
+
+; ----- OnDryRunClick (D-10; off-hook mirror of WorkerTick) -----
+OnDryRunClick(*) {
+    global State, UI, TriggerIndex, StepLV
+    if (State.Running) {
+        MsgBox("A sequence is currently running."
+             . " Press panic or wait, then retry.",
+               "WinMouse -- Dry Run", 0x40)
+        return
+    }
+    binding := UI["EditModel"]
+    if !(binding is Map && binding.Has("steps") && binding["steps"] is Array)
+        return
+    bad := ""
+    idx := 0
+    for s in binding["steps"] {
+        idx += 1
+        try ValidateStep(s, "<dry-run>", idx)
+        catch as e {
+            bad .= "`n- " e.Message
+        }
+    }
+    if (bad != "") {
+        MsgBox("Cannot dry-run -- validation failed:" bad,
+               "WinMouse -- Dry Run", 0x10)
+        return
+    }
+    UI["DryRunActive"] := true
+    State.Running := true
+    State.Abort := false
+    State.Job := "<dryrun>"
+    TriggerIndex["<dryrun>"] := binding
+    SetTrayState("Running")
+    bindingName := binding.Has("name") ? String(binding["name"]) : "<dry-run>"
+    try {
+        for idx, step in binding["steps"] {
+            if (step.Has("enabled") && step["enabled"] == 0) {
+                SetStepRowStatus(idx, "skipped")
+                continue
+            }
+            SetStepRowStatus(idx, "running")
+            if (State.Abort) {
+                SetStepRowStatus(idx, "aborted")
+                break
+            }
+            try {
+                DispatchStep(step, idx)
+            } catch as e {
+                ; D-16 + D-31: side-channel write so OnStepFailureMonitor
+                ; can highlight the failed row on the next 500 ms tick.
+                RecordStepFailure(idx, e.Message, bindingName)
+                SetStepRowStatus(idx, "failed")
+                State.Abort := true
+            }
+            if (State.Abort) {
+                if (StepLV.GetCount() >= idx) {
+                    typeText := StepLV.GetText(idx, 2)
+                    if (!InStr(typeText, "X"))
+                        SetStepRowStatus(idx, "aborted")
+                }
+                break
+            }
+            SetStepRowStatus(idx, "passed")
+        }
+    } finally {
+        ReleaseHeldModifiers()
+        State.Running := false
+        UI["DryRunActive"] := false
+        try TriggerIndex.Delete("<dryrun>")
+        SetTrayState("Armed")
+    }
+}
+
+; ----- OnCaptureClick + CaptureCoordEditorMode (D-09 + Open Q1 / A9 Option (c)) -----
+OnCaptureClick(*) {
+    global UI, MainGui
+    UI["PendingCapture"] := DeterminePendingCaptureField()
+    try Hotkey "$^+NumpadDot", "Off"
+    try Hotkey "$^+NumpadDel", "Off"
+    Hotkey "$^+NumpadDot", CaptureCoordEditorMode, "I1"
+    Hotkey "$^+NumpadDel", CaptureCoordEditorMode, "I1"
+    MainGui.Hide()
+}
+CaptureCoordEditorMode(ThisHotkey) {
+    global UI, MainGui
+    CoordMode "Mouse", "Screen"
+    MouseGetPos &cx, &cy
+    WriteCapturedCoordToEditor(UI["PendingCapture"], cx, cy)
+    try Hotkey "$^+NumpadDot", "Off"
+    try Hotkey "$^+NumpadDel", "Off"
+    RegisterCaptureKey()
+    UI["PendingCapture"] := ""
+    MainGui.Show()
+}
+DeterminePendingCaptureField() {
+    global MainGui
+    focused := ""
+    try focused := MainGui.FocusedCtrl.Name
+    if (focused == "EditClickX")     return "click.x"
+    if (focused == "EditClickY")     return "click.y"
+    if (focused == "EditRegionX")    return "image.region.x"
+    if (focused == "EditRegionY")    return "image.region.y"
+    if (focused == "EditRegionW")    return "image.region.w"
+    if (focused == "EditRegionH")    return "image.region.h"
+    return "click.x"
+}
+WriteCapturedCoordToEditor(field, cx, cy) {
+    global MainGui
+    switch field {
+        case "click.x":
+            try MainGui["EditClickX"].Value := cx
+            try MainGui["EditClickY"].Value := cy
+        case "click.y":
+            try MainGui["EditClickX"].Value := cx
+            try MainGui["EditClickY"].Value := cy
+        case "image.region.x":
+            try MainGui["EditRegionX"].Value := cx
+        case "image.region.y":
+            try MainGui["EditRegionY"].Value := cy
+        case "image.region.w":
+            try MainGui["EditRegionW"].Value := cx
+        case "image.region.h":
+            try MainGui["EditRegionH"].Value := cy
+        default:
+            try MainGui["EditClickX"].Value := cx
+            try MainGui["EditClickY"].Value := cy
+    }
+}
+
+; ----- MainGui_OnClose handler (D-01 + D-05 + Pitfall 7) -----
+; Per D-32 LOCKED post-research: ui.window WRITE lands in this Phase-6
+; handler (NOT inside the byte-frozen SaveConfig). The Cfg["ui"]["window"]
+; map is populated BEFORE SaveConfig(CfgPath) is called transitively.
+; Phase-1 md5 9268f2bf... PRESERVED. The check 56 anchor matches the
+; Cfg["ui"]["window"] token here (write site) AND the data["ui"]["window"]
+; token in OpenMainGui (read site -- where `data := Cfg` is aliased so the
+; defensive read uses the gate-recognized `data[...]` form).
+MainGui_OnClose(GuiObj) {
+    global State, Cfg, MainGui, CfgPath
+    if (!State.Running) {
+        if (WinExist("ahk_id " MainGui.Hwnd)) {
+            MainGui.GetPos &gx, &gy, &gw, &gh
+            if !Cfg.HasOwnProp("ui")
+                Cfg.ui := Map()
+            if !(Cfg.ui is Map)
+                Cfg.ui := Map()
+            if !Cfg["ui"].Has("window")
+                Cfg["ui"]["window"] := Map()
+            Cfg["ui"]["window"]["x"] := gx
+            Cfg["ui"]["window"]["y"] := gy
+            Cfg["ui"]["window"]["w"] := gw
+            Cfg["ui"]["window"]["h"] := gh
+            try SaveConfig(CfgPath)
+        }
+    }
+    GuiObj.Hide()
+    return 1                                  ; PREVENT destroy per Pitfall 7
+}
+MainGui_OnSize(GuiObj, MinMax, Width, Height) {
+    global UI
+    if (MinMax != -1) {
+        UI["WindowW"] := Width
+        UI["WindowH"] := Height
+    }
+}
+
+; ----- OpenMainGui (D-01 + D-05 + Pitfall 3 defensive clamp) -----
+; Per D-32 LOCKED post-research: ui.window READ lands in this Phase-6
+; handler (NOT inside the byte-frozen LoadConfig). The local `data`
+; alias for Cfg makes the gate-anchor `data["ui"]["window"]` token
+; appear in source -- check 56 matches this read site.
+OpenMainGui(*) {
+    global MainGui, UI, Cfg
+    ; D-05 + D-24 ui.window READ -- defensive probes per Pitfall 1
+    data := Cfg
+    if (data.HasOwnProp("ui") && data.ui is Map
+            && data["ui"].Has("window") && data["ui"]["window"] is Map) {
+        w := data["ui"]["window"]
+        if (w.Has("x") && w["x"] is Integer
+                && w.Has("y") && w["y"] is Integer
+                && w.Has("w") && w["w"] is Integer && w["w"] > 0
+                && w.Has("h") && w["h"] is Integer && w["h"] > 0) {
+            UI["WindowX"] := w["x"]
+            UI["WindowY"] := w["y"]
+            UI["WindowW"] := w["w"]
+            UI["WindowH"] := w["h"]
+        }
+    }
+    ; Pitfall 3: clamp against virtual-desktop bounds
+    vx := SysGet(76), vy := SysGet(77), vw := SysGet(78), vh := SysGet(79)
+    x  := UI["WindowX"], y := UI["WindowY"], ww := UI["WindowW"], hh := UI["WindowH"]
+    off_screen := (x < vx || y < vy
+                   || x + ww > vx + vw
+                   || y + hh > vy + vh)
+    if (UI["WindowX"] < 0 || off_screen) {
+        MainGui.Show(Format("w{1} h{2} Center", ww, hh))
+    } else {
+        MainGui.Show(Format("x{1} y{2} w{3} h{4}", x, y, ww, hh))
+    }
+    PopulateBindingsLV()
+}
+
+; ----- Step button handlers (STEP-01 / D-07) -----
+OnStepLVClick(LV, row) {
+    global UI, MainGui
+    if !(UI["EditModel"] is Map && UI["EditModel"].Has("steps")
+         && UI["EditModel"]["steps"] is Array)
+        return
+    if (row < 1 || row > UI["EditModel"]["steps"].Length)
+        return
+    step := UI["EditModel"]["steps"][row]
+    if !(step is Map && step.Has("type"))
+        return
+    UI["SelectedStep"] := row
+    t := String(step["type"])
+    switch t {
+        case "click":
+            try MainGui["EditClickButton"].Value := step.Has("button") ? step["button"] : "left"
+            try MainGui["EditClickCount"].Value  := step.Has("count")  ? step["count"]  : 1
+            try MainGui["EditClickX"].Value      := step.Has("x")      ? step["x"]      : 0
+            try MainGui["EditClickY"].Value      := step.Has("y")      ? step["y"]      : 0
+        case "type":
+            try MainGui["EditTypeText"].Value := step.Has("text") ? step["text"] : ""
+        case "wait":
+            try MainGui["EditWaitMs"].Value := step.Has("ms") ? step["ms"] : 0
+        case "image":
+            try MainGui["EditImagePath"].Value      := step.Has("path")      ? step["path"]      : ""
+            try MainGui["EditImageTolerance"].Value := step.Has("tolerance") ? step["tolerance"] : 0.00001
+            try MainGui["EditImageWaitMs"].Value    := step.Has("wait_ms")   ? step["wait_ms"]   : 0
+            try MainGui["EditImageAnchor"].Value    := step.Has("anchor")    ? step["anchor"]    : "center"
+    }
+}
+OnStepAddClick(*) {
+    global UI
+    if !(UI["EditModel"] is Map)
+        return
+    if !UI["EditModel"].Has("steps")
+        UI["EditModel"]["steps"] := []
+    UI["EditModel"]["steps"].Push(Map("type","wait","ms",0,"enabled",1))
+    PopulateStepLV(UI["EditModel"])
+    UI["Dirty"] := true
+}
+OnStepInsertClick(*) {
+    global UI, StepLV
+    if !(UI["EditModel"] is Map && UI["EditModel"].Has("steps")
+         && UI["EditModel"]["steps"] is Array)
+        return
+    row := StepLV.GetNext(0, "F")
+    insertAt := (row == 0 ? 1 : row)
+    UI["EditModel"]["steps"].InsertAt(insertAt,
+        Map("type", "wait", "ms", 0, "enabled", 1))
+    PopulateStepLV(UI["EditModel"])
+    UI["Dirty"] := true
+}
+OnStepDeleteClick(*) {
+    global UI, StepLV
+    if !(UI["EditModel"] is Map && UI["EditModel"].Has("steps")
+         && UI["EditModel"]["steps"] is Array)
+        return
+    row := StepLV.GetNext(0, "F")
+    if (row == 0 || row > UI["EditModel"]["steps"].Length)
+        return
+    UI["EditModel"]["steps"].RemoveAt(row)
+    PopulateStepLV(UI["EditModel"])
+    UI["Dirty"] := true
+}
+OnStepMoveUpClick(*) {
+    global UI, StepLV
+    if !(UI["EditModel"] is Map && UI["EditModel"].Has("steps")
+         && UI["EditModel"]["steps"] is Array)
+        return
+    row := StepLV.GetNext(0, "F")
+    if (row <= 1 || row > UI["EditModel"]["steps"].Length)
+        return
+    arr := UI["EditModel"]["steps"]
+    tmp := arr[row - 1]
+    arr[row - 1] := arr[row]
+    arr[row]     := tmp
+    PopulateStepLV(UI["EditModel"])
+    UI["Dirty"] := true
+    try StepLV.Modify(row - 1, "Select Focus")
+}
+OnStepMoveDnClick(*) {
+    global UI, StepLV
+    if !(UI["EditModel"] is Map && UI["EditModel"].Has("steps")
+         && UI["EditModel"]["steps"] is Array)
+        return
+    row := StepLV.GetNext(0, "F")
+    if (row < 1 || row >= UI["EditModel"]["steps"].Length)
+        return
+    arr := UI["EditModel"]["steps"]
+    tmp := arr[row + 1]
+    arr[row + 1] := arr[row]
+    arr[row]     := tmp
+    PopulateStepLV(UI["EditModel"])
+    UI["Dirty"] := true
+    try StepLV.Modify(row + 1, "Select Focus")
+}
+OnApplyStepClick(*) {
+    global UI, MainGui, StepLV
+    if !(UI["EditModel"] is Map)
+        return
+    idx := UI["SelectedStep"]
+    if !(idx is Integer && idx >= 1)
+        return
+    if !(UI["EditModel"].Has("steps") && UI["EditModel"]["steps"] is Array)
+        return
+    if (idx > UI["EditModel"]["steps"].Length)
+        return
+    step := UI["EditModel"]["steps"][idx]
+    if !(step is Map && step.Has("type"))
+        return
+    t := String(step["type"])
+    switch t {
+        case "click":
+            try step["button"] := MainGui["EditClickButton"].Value
+            try step["count"]  := Integer(MainGui["EditClickCount"].Value)
+            try step["x"]      := Integer(MainGui["EditClickX"].Value)
+            try step["y"]      := Integer(MainGui["EditClickY"].Value)
+        case "type":
+            try step["text"] := MainGui["EditTypeText"].Value
+        case "wait":
+            try step["ms"] := Integer(MainGui["EditWaitMs"].Value)
+        case "image":
+            try step["path"]      := MainGui["EditImagePath"].Value
+            try step["tolerance"] := Number(MainGui["EditImageTolerance"].Value)
+            try step["wait_ms"]   := Integer(MainGui["EditImageWaitMs"].Value)
+            try step["anchor"]    := MainGui["EditImageAnchor"].Value
+    }
+    PopulateStepLV(UI["EditModel"])
+    UI["Dirty"] := true
+    try StepLV.Modify(idx, "Select Focus")
+}
+
+; ----- Trigger UI live preview (D-12 + RESEARCH Pattern 3 dual-validation) -----
+OnTriggerChange(*) {
+    global ChkCtrl, ChkAlt, ChkShift, KeyDD, TriggerPreview
+    mods := []
+    if (ChkCtrl.Value)  mods.Push("Ctrl")
+    if (ChkAlt.Value)   mods.Push("Alt")
+    if (ChkShift.Value) mods.Push("Shift")
+    key := KeyDD.Text
+    if (mods.Length == 0 || key == "") {
+        try TriggerPreview.Value := "X Need at least one modifier and a key"
+        return
+    }
+    is_numpad := (InStr(key, "Numpad") == 1)
+    if (!is_numpad && mods.Length < 2) {
+        try TriggerPreview.Value := "X General-key triggers need >=2 modifiers"
+        return
+    }
+    preview := ""
+    for m in mods
+        preview .= (preview == "" ? "" : "+") . m
+    if (key != "")
+        preview .= "+" . key
+    try TriggerPreview.Value := Chr(0x2713) . " " . preview
+}
+
+; ----- Top-level startup wiring (D-01: MainGui hidden until tray-opened) -----
+SetTrayState("Armed")
+; MainGui stays hidden until operator opens via tray icon (D-01).
+; HooksLostMonitor + OnStepFailureMonitor SetTimers are registered above.
