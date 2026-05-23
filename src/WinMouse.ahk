@@ -1976,7 +1976,9 @@ TearDownAllHotkeys() {
 HasDuplicateTrigger() {
     global Cfg
     seen := Map()
-    for b in Cfg.bindings {
+    if !HasCfgBindings()
+        return false
+    for b in GetCfgBindings() {
         try {
             trig := ComputeTriggerString(b)
             if (seen.Has(trig))
@@ -2021,19 +2023,58 @@ ComputeTriggerStringFromEditor(modCtrl, modAlt, modShift, key) {
     return out
 }
 
+; ----- Cfg access helpers (WR-02 fix; Map-vs-Object polymorphism) -----
+; The initial Cfg at line 159 is an AHK Object literal; after a successful
+; LoadConfig the global Cfg becomes an AHK Map (cJson decodes JSON objects
+; to Map per lib/cJson.ahk fnGetMap := ObjPtr(Map)). Object supports
+; `Cfg.bindings` + `Cfg.HasOwnProp(...)`; Map supports `Cfg["bindings"]` +
+; `Cfg.Has(...)`. These helpers branch on `is Map` so every Phase-6 caller
+; works under BOTH realities (Phase-1 region byte-frozen, cannot be changed).
+GetCfgBindings() {
+    global Cfg
+    if (Cfg is Map) {
+        if !Cfg.Has("bindings")
+            Cfg["bindings"] := []
+        return Cfg["bindings"]
+    }
+    if !Cfg.HasOwnProp("bindings")
+        Cfg.bindings := []
+    return Cfg.bindings
+}
+HasCfgBindings() {
+    global Cfg
+    if (Cfg is Map)
+        return Cfg.Has("bindings") && (Cfg["bindings"] is Array)
+    return Cfg.HasOwnProp("bindings") && (Cfg.bindings is Array)
+}
+EnsureCfgUI() {
+    global Cfg
+    if (Cfg is Map) {
+        if !Cfg.Has("ui")
+            Cfg["ui"] := Map()
+        if !(Cfg["ui"] is Map)
+            Cfg["ui"] := Map()
+        return Cfg["ui"]
+    }
+    if !Cfg.HasOwnProp("ui")
+        Cfg.ui := Map()
+    if !(Cfg.ui is Map)
+        Cfg.ui := Map()
+    return Cfg.ui
+}
+
 ; ----- CommitEditModelToCfg helper -----
 CommitEditModelToCfg() {
     global Cfg, UI
     if !(UI["EditModel"] is Map)
         return
-    if !Cfg.HasOwnProp("bindings")
-        Cfg.bindings := []
+    bindings := GetCfgBindings()
     if (UI["CurrentBinding"] == "<new>") {
-        Cfg.bindings.Push(UI["EditModel"])
-        UI["CurrentBinding"] := Cfg.bindings.Length
+        bindings.Push(UI["EditModel"])
+        UI["CurrentBinding"] := bindings.Length
     } else if (UI["CurrentBinding"] is Integer && UI["CurrentBinding"] >= 1
-               && UI["CurrentBinding"] <= Cfg.bindings.Length) {
-        Cfg.bindings[UI["CurrentBinding"]] := UI["EditModel"]
+               && UI["CurrentBinding"] <= bindings.Length) {
+        bindings[UI["CurrentBinding"]] := UI["EditModel"]
     }
     UI["Dirty"] := false
 }
@@ -2043,9 +2084,10 @@ PopulateBindingsLV() {
     global Cfg, BindingsLV
     BindingsLV.Delete()
     i := 0
-    if !(Cfg.HasOwnProp("bindings") && Cfg.bindings is Array)
+    if !HasCfgBindings()
         return
-    for b in Cfg.bindings {
+    bindings := GetCfgBindings()
+    for b in bindings {
         i += 1
         trig := ComputeTriggerString(b)
         nm := (b is Map && b.Has("name")) ? String(b["name"]) : "<unnamed>"
@@ -2126,10 +2168,13 @@ OnBindingDoubleClick(ctrl, info) {
     row := BindingsLV.GetNext(0, "F")
     if (row == 0)
         row := info
-    if (row == 0 || row > Cfg.bindings.Length)
+    if !HasCfgBindings()
+        return
+    bindings := GetCfgBindings()
+    if (row == 0 || row > bindings.Length)
         return
     UI["CurrentBinding"] := row
-    UI["EditModel"] := Cfg.bindings[row]
+    UI["EditModel"] := bindings[row]
     PopulateStepLV(UI["EditModel"])
     b := UI["EditModel"]
     try NameEdit.Value := (b is Map && b.Has("name")) ? String(b["name"]) : ""
@@ -2172,7 +2217,11 @@ OnDeleteClick(*) {
         return
     if (MsgBox("Delete this binding?", "WinMouse -- Delete", "YN 0x30") = "No")
         return
-    Cfg.bindings.RemoveAt(row)
+    if !HasCfgBindings()
+        return
+    bindings := GetCfgBindings()
+    if (row >= 1 && row <= bindings.Length)
+        bindings.RemoveAt(row)
     PopulateBindingsLV()
 }
 OnCancelClick(*) {
@@ -2196,21 +2245,50 @@ OnSaveClick(*) {
                "WinMouse -- Save", 0x30)
         return
     }
-    CommitEditModelToCfg()
-    bad := ""
-    for b in Cfg.bindings {
-        nm := (b is Map && b.Has("name")) ? String(b["name"]) : "<unnamed>"
+    ; WR-01 FIX: validate the in-progress edit BEFORE committing to Cfg.
+    ; A failed validation must leave Cfg.bindings UNCHANGED so a subsequent
+    ; close-save (WR-04) does not persist a dud the operator thought was
+    ; rejected.
+    if (UI["EditModel"] is Map) {
+        editNm := (UI["EditModel"].Has("name"))
+                  ? String(UI["EditModel"]["name"]) : "<unnamed>"
+        editBad := ""
         try {
-            ClassifyAndValidate(b, nm)
-            if (b is Map && b.Has("steps") && b["steps"] is Array) {
-                idx := 0
-                for s in b["steps"] {
-                    idx += 1
-                    ValidateStep(s, nm, idx)
+            ClassifyAndValidate(UI["EditModel"], editNm)
+            if (UI["EditModel"].Has("steps")
+                    && UI["EditModel"]["steps"] is Array) {
+                editIdx := 0
+                for editS in UI["EditModel"]["steps"] {
+                    editIdx += 1
+                    ValidateStep(editS, editNm, editIdx)
                 }
             }
         } catch as e {
-            bad .= "`n- " e.Message
+            editBad := e.Message
+        }
+        if (editBad != "") {
+            MsgBox("Cannot save -- validation failed:`n- " editBad,
+                   "WinMouse -- Save", 0x10)
+            return
+        }
+    }
+    CommitEditModelToCfg()
+    bad := ""
+    if HasCfgBindings() {
+        for b in GetCfgBindings() {
+            nm := (b is Map && b.Has("name")) ? String(b["name"]) : "<unnamed>"
+            try {
+                ClassifyAndValidate(b, nm)
+                if (b is Map && b.Has("steps") && b["steps"] is Array) {
+                    idx := 0
+                    for s in b["steps"] {
+                        idx += 1
+                        ValidateStep(s, nm, idx)
+                    }
+                }
+            } catch as e {
+                bad .= "`n- " e.Message
+            }
         }
     }
     if (bad != "") {
@@ -2398,21 +2476,74 @@ WriteCapturedCoordToEditor(field, cx, cy) {
 ; token in OpenMainGui (read site -- where `data := Cfg` is aliased so the
 ; defensive read uses the gate-recognized `data[...]` form).
 MainGui_OnClose(GuiObj) {
-    global State, Cfg, MainGui, CfgPath
+    global State, Cfg, MainGui, CfgPath, UI
     if (!State.Running) {
         if (WinExist("ahk_id " MainGui.Hwnd)) {
-            MainGui.GetPos &gx, &gy, &gw, &gh
-            if !Cfg.HasOwnProp("ui")
-                Cfg.ui := Map()
-            if !(Cfg.ui is Map)
-                Cfg.ui := Map()
-            if !Cfg["ui"].Has("window")
-                Cfg["ui"]["window"] := Map()
-            Cfg["ui"]["window"]["x"] := gx
-            Cfg["ui"]["window"]["y"] := gy
-            Cfg["ui"]["window"]["w"] := gw
-            Cfg["ui"]["window"]["h"] := gh
-            try SaveConfig(CfgPath)
+            ; WR-04 FIX: validate pending in-memory state BEFORE persisting
+            ; on close. If the editor is dirty and the in-progress binding
+            ; would fail validation, surface a non-modal toast via A_IconTip
+            ; + queued MsgBox (Phase-5 ReportStepFailure pattern) and SKIP
+            ; the save so the operator does not unknowingly commit a dud.
+            ; ui.window geometry is ONLY written if the save can proceed.
+            canSave := true
+            failReason := ""
+            if (UI["EditModel"] is Map && UI["Dirty"]) {
+                editNm := (UI["EditModel"].Has("name"))
+                          ? String(UI["EditModel"]["name"]) : "<unnamed>"
+                try {
+                    ClassifyAndValidate(UI["EditModel"], editNm)
+                    if (UI["EditModel"].Has("steps")
+                            && UI["EditModel"]["steps"] is Array) {
+                        cIdx := 0
+                        for cS in UI["EditModel"]["steps"] {
+                            cIdx += 1
+                            ValidateStep(cS, editNm, cIdx)
+                        }
+                    }
+                } catch as ev {
+                    canSave := false
+                    failReason := ev.Message
+                }
+            }
+            if (canSave) {
+                MainGui.GetPos &gx, &gy, &gw, &gh
+                ui := EnsureCfgUI()
+                if !ui.Has("window")
+                    ui["window"] := Map()
+                if !(ui["window"] is Map)
+                    ui["window"] := Map()
+                ui["window"]["x"] := gx
+                ui["window"]["y"] := gy
+                ui["window"]["w"] := gw
+                ui["window"]["h"] := gh
+                try {
+                    if !SaveConfig(CfgPath) {
+                        A_IconTip := "WinMouse -- close-save failed"
+                        SetTimer(() => MsgBox(
+                            "WinMouse: failed to save window position on close."
+                          . " Your binding edits are still in memory."
+                          . " Reopen WinMouse and click Save to retry.",
+                            "WinMouse -- close save failed", 0x10), -1)
+                    }
+                } catch as eSave {
+                    A_IconTip := "WinMouse -- close-save exception"
+                    reasonMsg := eSave.Message
+                    SetTimer(() => MsgBox(
+                        "WinMouse: an error occurred saving the config on close:`n"
+                      . reasonMsg, "WinMouse -- close save error", 0x10), -1)
+                }
+            } else {
+                ; Dirty + invalid: do NOT save; surface so the operator
+                ; knows the editor changes were not committed.
+                A_IconTip := "WinMouse -- unsaved edits (validation failed)"
+                reasonMsg := failReason
+                SetTimer(() => MsgBox(
+                    "WinMouse: the editor has unsaved changes that failed validation:`n- "
+                  . reasonMsg
+                  . "`n`nWindow position was NOT saved and your edits are still"
+                  . " in memory. Reopen WinMouse, fix the binding, and click Save.",
+                    "WinMouse -- discarded close save", 0x10), -1)
+            }
         }
     }
     GuiObj.Hide()
@@ -2433,11 +2564,16 @@ MainGui_OnSize(GuiObj, MinMax, Width, Height) {
 ; appear in source -- check 56 matches this read site.
 OpenMainGui(*) {
     global MainGui, UI, Cfg
-    ; D-05 + D-24 ui.window READ -- defensive probes per Pitfall 1
+    ; D-05 + D-24 ui.window READ -- defensive probes per Pitfall 1.
+    ; WR-02 FIX: branch on `is Map` because Cfg starts as an Object literal
+    ; (line 159, Phase-1 byte-frozen) and BECOMES a Map after LoadConfig
+    ; (cJson decodes JSON objects to Map). Both shapes are observable here.
     data := Cfg
-    if (data.HasOwnProp("ui") && data.ui is Map
-            && data["ui"].Has("window") && data["ui"]["window"] is Map) {
-        w := data["ui"]["window"]
+    has_ui := (data is Map) ? data.Has("ui") : data.HasOwnProp("ui")
+    ui_val := has_ui ? ((data is Map) ? data["ui"] : data.ui) : 0
+    if (has_ui && ui_val is Map
+            && ui_val.Has("window") && ui_val["window"] is Map) {
+        w := ui_val["window"]
         if (w.Has("x") && w["x"] is Integer
                 && w.Has("y") && w["y"] is Integer
                 && w.Has("w") && w["w"] is Integer && w["w"] > 0
