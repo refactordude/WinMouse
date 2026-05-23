@@ -1257,11 +1257,14 @@ MouseBtnName(s) =>
 
 DispatchImage(step, idx) {
     global State
-    ; D-19 Open-Q2: read State.Abort at function entry. If already true
-    ; (panic-set), Tier-2 MsgBox is suppressed downstream (operator
-    ; already intentionally disarming). No new State.AbortByPanic field
-    ; (honors D-24 -- no new State fields in v1).
-    was_aborted := State.Abort
+    ; D-19 Open-Q2 (WR-01 fix): State.Abort is sampled at the
+    ; SUPPRESSION-DECISION moment (just before ReportStepFailure below),
+    ; NOT at function entry. Entry-time sampling missed the dominant
+    ; SC-9e Variant B case (panic pressed DURING the wait loop's
+    ; Sleep() chunks -- State.Abort flips to true AFTER entry but
+    ; BEFORE the failure decision). Live read at the report site
+    ; catches both prior-panic AND panic-during-wait. No new
+    ; State.AbortByPanic field (honors D-24 -- no new State fields in v1).
 
     ; --- Path resolution (D-07) ---------------------------------------
     ; Relative -> A_ScriptDir; absolute -> as-is. ValidateImageFields
@@ -1369,6 +1372,10 @@ DispatchImage(step, idx) {
             "match_count", match_count,
             "wait_ms",     wait_ms
         )
+        ; WR-01 fix: live read of State.Abort at the suppression-decision
+        ; moment (covers SC-9e Variant B panic-during-wait). Honors D-24
+        ; (no new State fields).
+        was_aborted := State.Abort
         ReportStepFailure(idx, "image", reason, payload, was_aborted)
         ; Worker self-abort (D-19 + Phase 4 D-17). The WorkerTick
         ; for-loop's next-iteration pre-step abort gate (D-12) sees
