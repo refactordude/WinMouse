@@ -295,6 +295,43 @@ SaveConfig(path) {
 }
 
 ; ============================================================================
+;  PHASE 6  --  Tray icon resource embedding (Ahk2Exe build-time directives)
+; ----------------------------------------------------------------------------
+;  Four `.ico` files are embedded as Win32 RT_ICON resources INSIDE the
+;  compiled .exe via the Ahk2Exe `AddResource` directive. The runtime
+;  TraySetIcon swap (Plan 06-02 source: SetTrayState helper) uses the
+;  NEGATIVE iconNumber form `TraySetIcon A_ScriptFullPath, -N, true` to
+;  reference each embedded resource by ID (per 06-RESEARCH.md Pitfall 4 /
+;  community t=127968). The `.ico` files themselves are operator-authored
+;  at build time (D-15 D-29 + 06-RESEARCH.md §Environment Availability);
+;  placeholder single-color icons are acceptable for initial source
+;  delivery; SC-10g operator UAT is the visual-distinctness gate.
+;
+;  Resource IDs:
+;    10 -> Armed     (default; tray shows on startup)
+;    11 -> Running   (sequence in flight)
+;    12 -> Aborted   (last sequence aborted; auto-resets to Armed on next trigger)
+;    13 -> HooksLost (watchdog detected hooks dropped; auto-resets on re-arm)
+;
+;  The SetMainIcon directive sets the compile-time default tray icon
+;  (Armed) so a freshly-launched WinMouse.exe shows the Armed state
+;  immediately even before SetTrayState("Armed") fires at top-level
+;  startup. Mirrors the existing `;@Ahk2Exe-Set*` directives at lines
+;  37-41 (which are INSIDE the byte-frozen region and STAY UNCHANGED).
+;
+;  This directive block lands BELOW the Phase-1 byte-frozen region
+;  (lines 1-295 md5 9268f2bf9db99dc28534cb4b6dc83a7d preserved via
+;  existing check 25) per D-27 + 06-RESEARCH.md §Validation Architecture
+;  Wave 0 Gaps callout. build.bat UNCHANGED (D-29 — Ahk2Exe directives
+;  are source-side; the build command is byte-stable).
+; ============================================================================
+;@Ahk2Exe-AddResource icons\winmouse-armed.ico,     10
+;@Ahk2Exe-AddResource icons\winmouse-running.ico,   11
+;@Ahk2Exe-AddResource icons\winmouse-aborted.ico,   12
+;@Ahk2Exe-AddResource icons\winmouse-hookslost.ico, 13
+;@Ahk2Exe-SetMainIcon icons\winmouse-armed.ico
+
+; ============================================================================
 ;  PHASE 5 dependency  --  Vendored FindText library (compile-time #Include)
 ; ----------------------------------------------------------------------------
 ;  FindText v2 branch >= v9.7 single-file vendored at lib/FindText.ahk per
