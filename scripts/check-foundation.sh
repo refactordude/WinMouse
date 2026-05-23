@@ -93,16 +93,20 @@ red()  { printf '  RED   %s\n' "$1"; expected_red=$((expected_red + 1)); }
 # this file has been finalized to fail(); a missing/violating Phase-4
 # token now increments `fails` and forces exit 1.
 
-# Phase-5 (Image-Click & Capture) check legitimately RED until the source-
-# writing wave lands (Plan 05-02 turns 38-46 green, Plan 05-03 finalizes them
-# by flipping p5red() -> fail() AND REMOVING the p5_red mechanism, exactly
-# like Plan 04-03 removed p4_red / Plan 03-03 removed p3_red / Plan 02.1-03
-# removed p21_red / Plan 02-03 removed p2_red). Counted SEPARATELY in p5_red
-# so it does NOT regress the Phase-1/2/2.1/3/4 green exit (mirrors the
-# historical p2_red / p21_red / p3_red / p4_red wave-deferral mechanism;
-# same discipline, new counter for the new phase).
-p5_red=0
-p5red() { printf '  RED   %s\n' "$1"; p5_red=$((p5_red + 1)); }
+# NOTE: as of Plan 05-03 (the LAST Phase-5 wave) the Phase-5 wave-deferral
+# is OVER -- the p5red()/p5_red EXPECTED-RED mechanism that Plan 05-01
+# introduced is now REMOVED, and checks 38-46 (the #Include count + paths /
+# lib/FindText.ahk md5 freeze / DispatchImage + case "image": / ValidateImageFields
+# / CaptureCoord + dual-family Hotkey + "I1" / A_IconTip + SetTimer(...,-1) +
+# ReportStepFailure / DispatchImage wait-loop signature / 0.05 ambiguity
+# margin + runner-up check / Phase-4 dispatcher byte-stable contract) are
+# ordinary MANDATORY checks counted in `fails` (mirrors Plan 01-03 finalizing
+# 8-9, Plan 02-03 finalizing 12-20, Plan 02.1-03 finalizing 21-25, Plan
+# 03-03 finalizing 26-30, and Plan 04-03 finalizing 31-37 to MUST-PASS).
+# The Phase-5 source landed in Plan 05-02 + lib/FindText.ahk vendored in
+# Plan 05-01, so every p5red() invocation in this file has been finalized
+# to fail(); a missing/violating Phase-5 token now increments `fails` and
+# forces exit 1.
 
 echo "============================================================"
 echo " WinMouse Phase 1 -- STATIC contract check (NOT on-target proof)"
@@ -130,16 +134,12 @@ echo " remaining for ANY phase. SC-8 a-d (ACT-01 + ACT-03 + ACT-05 +"
 echo " D-16 malformed-step rejection) behavior stays human_needed via"
 echo " the SC-8 section in docs/PHASE2-TEST-PROTOCOL.md (extended in"
 echo " place)."
-echo " WAVE 0 Phase-5 substrate: Plan 05-01 introduces checks 38-46 as"
-echo " EXPECTED-RED via a NEW p5_red counter (mirrors the historical"
-echo " p2_red / p21_red / p3_red / p4_red wave-deferral mechanism"
-echo " Plan 02-03 / 02.1-03 / 03-03 / 04-03 finalized). p5_red does NOT"
-echo " enter the exit-0 gate ([ fails -eq 0 ] && [ expected_red -eq 0 ])."
-echo " Plan 05-02 turns 38-46 green by landing the Phase-5 dispatcher"
-echo " (DispatchImage + ValidateImageFields + CaptureCoord +"
-echo " ReportStepFailure) + the new #Include lib/FindText.ahk; Plan 05-03"
-echo " finalizes them to MUST-PASS and REMOVES the p5_red mechanism"
-echo " (no remaining wave-deferral for ANY phase). SC-9 a-f (ACT-02 +"
+echo " As of Plan 05-03 (the LAST Phase-5 wave) ALL checks 38-46"
+echo " MUST PASS too -- the Phase-5 wave-deferral is finalized (the"
+echo " p5_red mechanism Plan 05-01 introduced is REMOVED), mirroring"
+echo " the Plan 01-03 8-9 / Plan 02-03 12-20 / Plan 02.1-03 21-25 /"
+echo " Plan 03-03 26-30 / Plan 04-03 31-37 finalize. There are NO"
+echo " EXPECTED-RED checks remaining for ANY phase. SC-9 a-f (ACT-02 +"
 echo " IMG-01..05 + STEP-04) behavior stays human_needed via the SC-9"
 echo " section in docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
 echo "============================================================"
@@ -1210,13 +1210,27 @@ fi
 # ===========================================================================
 #  PHASE 5 (Image-Click & Capture) static checks 38-46 -- 05-VALIDATION.md / 05-RESEARCH.md
 # ----------------------------------------------------------------------------
-#  EXPECTED-RED until Plan 05-02 source lands (Plan 05-03 finalizes 38-46
-#  to MUST-PASS, mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 /
-#  Plan 03-03 26-30 / Plan 04-03 31-37 finalize). Counted in p5_red (NOT
-#  expected_red, NOT fails) so a pre-source run still exits 0 on the
-#  Phase-1/2/2.1/3/4 contract. Anchored to EXECUTABLE AHK lines (and one
-#  file/md5 anchor for lib/FindText.ahk in check 39), never prose (Phase 0
-#  anchoring lesson).
+#  MUST-PASS as of Plan 05-03 (the LAST Phase-5 wave). The wave-deferral
+#  is FINALIZED -- Plan 05-01 vendored lib/FindText.ahk + introduced the
+#  static substrate (checks 38-46 EXPECTED-RED via the p5_red counter
+#  Plan 05-01 introduced); Plan 05-02 landed the Phase-5 source (DispatchImage
+#  + ValidateImageFields + CaptureCoord + ReportStepFailure +
+#  FormatFailurePayload + the case "image": arms in DispatchStep and
+#  ValidateStep + the new #Include lib/FindText.ahk below the Phase-1
+#  byte-frozen region + the WorkerTick for-loop idx,step extension);
+#  Plan 05-03 flipped the whole 38-46 set from p5red() to fail() and
+#  REMOVED the p5_red mechanism, mirroring the Plan 01-03 / 02-03 /
+#  02.1-03 / 03-03 / 04-03 finalize discipline. Counted in `fails` --
+#  any missing/violating token forces exit 1. Anchored to EXECUTABLE
+#  AHK lines (and one file/md5 anchor for lib/FindText.ahk in check 39),
+#  never prose (Phase 0 anchoring lesson).
+#
+#  Static green is NOT the Phase-5 gate -- the six Phase-5 SCs
+#  (SC-1 image-step match+click, SC-2 fail-fast on not-found, SC-3
+#  ambiguity-abort, SC-4 tolerance+region+failure-report, SC-5
+#  capture round-trip, SC-6 wait-for-appearance + panic responsive)
+#  stay `human_needed` via the SC-9 a-f section in
+#  docs/PHASE2-TEST-PROTOCOL.md (extended in place by Plan 05-01).
 #
 #  Locked invariants this block MUST preserve:
 #    * checks 13/15/17/25 BYTE-IDENTICAL (Phase-2 + Phase-1 byte-freeze)
@@ -1265,17 +1279,13 @@ fi
 #          DispatchImage, never modifies the Phase-4 helpers)
 # ===========================================================================
 echo "------------------------------------------------------------"
-echo " PHASE 5 (Image-Click & Capture) checks 38-46 -- EXPECTED-RED until"
-echo " the source-writing wave lands (Plan 05-02 emits the Phase-5"
-echo " DispatchImage + ValidateImageFields + CaptureCoord +"
-echo " ReportStepFailure + the case \"image\": arms in DispatchStep and"
-echo " ValidateStep + the new #Include lib/FindText.ahk; Plan 05-03"
-echo " finalizes 38-46 to MUST-PASS). Static green is NOT the Phase-5"
-echo " gate -- SC-9 a-f behavior is human_needed via SC-9 in"
-echo " docs/PHASE2-TEST-PROTOCOL.md (extended in place; ACT-02 capture"
-echo " round-trip + IMG-01 happy path + IMG-02 not-found abort + IMG-03"
-echo " ambiguity abort + IMG-03+IMG-04 tolerance+region + IMG-05 wait-"
-echo " for-appearance + panic mid-wait + STEP-04 failure surface)."
+echo " PHASE 5 (Image-Click & Capture) checks 38-46 -- MUST-PASS as of"
+echo " Plan 05-03 (the LAST Phase-5 wave; Phase-5 source delivered by"
+echo " Plan 05-02; lib/FindText.ahk vendored by Plan 05-01). The Phase-5"
+echo " wave-deferral is FINALIZED -- a missing/violating token forces"
+echo " exit 1. Static green is NOT the Phase-5 gate -- SC-9 a-f behavior"
+echo " is human_needed via the SC-9 section in"
+echo " docs/PHASE2-TEST-PROTOCOL.md (ACT-02 + IMG-01..05 + STEP-04)."
 
 # --- 38. D-23 #Include count is 2 (cJson + FindText); both literal paths
 #         anchored to lib/cJson.ahk and lib/FindText.ahk respectively.
@@ -1291,10 +1301,10 @@ if [ -f "$MAIN" ]; then
     if [ "$inc_count" = "2" ] && [ "$inc_cjson" = 1 ] && [ "$inc_findtext" = 1 ]; then
         pass "38. D-23 #Include count == 2 (cJson + FindText); both literal paths anchored (single-exe single-#Include-per-vendored-lib discipline; the ONLY new include in Phase 5)"
     else
-        p5red "38. D-23 #Include shape wrong (EXPECTED-RED until Plan 05-02; got inc_count=$inc_count inc_cjson=$inc_cjson inc_findtext=$inc_findtext; expect exactly 2 includes, BOTH lib/cJson.ahk AND lib/FindText.ahk paths)"
+        fail "38. D-23 #Include shape wrong (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; got inc_count=$inc_count inc_cjson=$inc_cjson inc_findtext=$inc_findtext; expect exactly 2 includes, BOTH lib/cJson.ahk AND lib/FindText.ahk paths)"
     fi
 else
-    p5red "38. \$MAIN absent for D-23 #Include count scan (EXPECTED-RED until Plan 05-02)"
+    fail "38. \$MAIN absent for D-23 #Include count scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 # --- 39. D-23 lib/FindText.ahk vendored verbatim (Plan 05-01 Task 1) +
@@ -1309,10 +1319,10 @@ if [ -f "$FINDTEXT" ]; then
     if [ "$findtext_actual" = "$FINDTEXT_MD5_EXPECTED" ]; then
         pass "39. lib/FindText.ahk md5 = $FINDTEXT_MD5_EXPECTED (vendored v2-branch >= v9.7 verbatim, D-01 / D-23; provenance header on top, never edited locally)"
     else
-        p5red "39. lib/FindText.ahk md5 drift (EXPECTED-RED until Plan 05-02 if pre-vendor; otherwise a HARD violation -- expected $FINDTEXT_MD5_EXPECTED got $findtext_actual; D-23 forbids local edits; re-vendor by deliberate tag bump only)"
+        fail "39. lib/FindText.ahk md5 drift (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; expected $FINDTEXT_MD5_EXPECTED got $findtext_actual; D-23 forbids local edits; re-vendor by deliberate tag bump only)"
     fi
 else
-    p5red "39. lib/FindText.ahk MISSING (EXPECTED-RED until Plan 05-01 Task 1; D-01 requires v2 branch v9.7+ vendored)"
+    fail "39. lib/FindText.ahk MISSING (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; D-01 requires v2 branch v9.7+ vendored)"
 fi
 
 # --- 40. D-08 DispatchImage defined AND `case "image":` arm present in
@@ -1326,10 +1336,10 @@ if [ -f "$MAIN" ]; then
     if [ "$di_def" = 1 ] && [ "$image_case" = 1 ]; then
         pass "40. D-08 DispatchImage defined + case \"image\": arm present in DispatchStep switch (Phase-5 dispatcher landing alongside Phase-4 helpers; D-08 chokepoint discipline)"
     else
-        p5red "40. D-08 DispatchImage / case \"image\": missing (EXPECTED-RED until Plan 05-02; got di_def=$di_def image_case=$image_case; Phase-5 dispatcher MUST be a single new helper alongside Phase-4 DispatchClick/DispatchType/DispatchWait/MouseBtnName)"
+        fail "40. D-08 DispatchImage / case \"image\": missing (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; got di_def=$di_def image_case=$image_case; Phase-5 dispatcher MUST be a single new helper alongside Phase-4 DispatchClick/DispatchType/DispatchWait/MouseBtnName)"
     fi
 else
-    p5red "40. \$MAIN absent for D-08 DispatchImage scan (EXPECTED-RED until Plan 05-02)"
+    fail "40. \$MAIN absent for D-08 DispatchImage scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 # --- 41. D-12 ValidateStep `case "image":` arm AND ValidateImageFields
@@ -1364,10 +1374,10 @@ if [ -f "$MAIN" ]; then
        && [ "$anchor_check" = 1 ]; then
         pass "41. D-12 ValidateImageFields defined + called + probes path/FileExist + tolerance is Float|Integer + region[xywh] + wait_ms + anchor center/topleft (V5 ASVS L1 input validation; folded into existing Phase-2.1 bad .= aggregation)"
     else
-        p5red "41. D-12 ValidateImageFields incomplete (EXPECTED-RED until Plan 05-02; vif_def=$vif_def vif_called=$vif_called FileExist=$file_exist_ok tol=$tol_check region=$region_check wait_ms=$waitms_check anchor=$anchor_check; the validator MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path)"
+        fail "41. D-12 ValidateImageFields incomplete (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; vif_def=$vif_def vif_called=$vif_called FileExist=$file_exist_ok tol=$tol_check region=$region_check wait_ms=$waitms_check anchor=$anchor_check; the validator MUST throw ValueError caught by EXISTING bad .= aggregation -- never a parallel error path)"
     fi
 else
-    p5red "41. \$MAIN absent for D-12 ValidateImageFields scan (EXPECTED-RED until Plan 05-02)"
+    fail "41. \$MAIN absent for D-12 ValidateImageFields scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 # --- 42. D-13 CaptureCoord defined AND registered via TWO Hotkey() calls
@@ -1388,10 +1398,10 @@ if [ -f "$MAIN" ]; then
     if [ "$cc_def" = 1 ] && [ "$hk_dot" = 1 ] && [ "$hk_del" = 1 ]; then
         pass "42. D-13 CaptureCoord defined + registered to BOTH NumpadDot AND NumpadDel (TRIG-03 dual-family) with \"I1\" InputLevel on both (Phase-3 sentinel discipline; ACT-02 coordinate-capture affordance)"
     else
-        p5red "42. D-13 CaptureCoord registration incomplete (EXPECTED-RED until Plan 05-02; cc_def=$cc_def hk_dot=$hk_dot hk_del=$hk_del; ACT-02 requires Ctrl+Shift+NumpadDot AND its NumLock-OFF alias NumpadDel both registered with \"I1\" sentinel)"
+        fail "42. D-13 CaptureCoord registration incomplete (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; cc_def=$cc_def hk_dot=$hk_dot hk_del=$hk_del; ACT-02 requires Ctrl+Shift+NumpadDot AND its NumLock-OFF alias NumpadDel both registered with \"I1\" sentinel)"
     fi
 else
-    p5red "42. \$MAIN absent for D-13 CaptureCoord scan (EXPECTED-RED until Plan 05-02)"
+    fail "42. \$MAIN absent for D-13 CaptureCoord scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 # --- 43. D-19 Tier-1 tray tooltip change site: `A_IconTip :=` referenced
@@ -1410,10 +1420,10 @@ if [ -f "$MAIN" ]; then
     if [ "$icon_tip" = 1 ] && [ "$one_shot_timer" = 1 ] && [ "$report_helper" = 1 ]; then
         pass "43. D-19 STEP-04 two-tier failure surface: A_IconTip := (Tier 1 tray tooltip) + SetTimer(...,-1) one-shot (Tier 2 queued off-worker MsgBox) + ReportStepFailure helper referenced (operator-visible 'which step failed and why')"
     else
-        p5red "43. D-19 STEP-04 failure surface incomplete (EXPECTED-RED until Plan 05-02; A_IconTip=$icon_tip SetTimer(...,-1)=$one_shot_timer ReportStepFailure=$report_helper)"
+        fail "43. D-19 STEP-04 failure surface incomplete (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; A_IconTip=$icon_tip SetTimer(...,-1)=$one_shot_timer ReportStepFailure=$report_helper)"
     fi
 else
-    p5red "43. \$MAIN absent for D-19 STEP-04 scan (EXPECTED-RED until Plan 05-02)"
+    fail "43. \$MAIN absent for D-19 STEP-04 scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 # --- 44. D-16 / D-18 DispatchImage wait-loop signature: ALL of
@@ -1456,13 +1466,13 @@ if [ -f "$MAIN" ]; then
         if [ "$sig_ok" = 1 ]; then
             pass "44. D-16 / D-18 DispatchImage chunked-poll wait-loop signature: A_TickCount + Sleep( + if (State.Abort) + FindText( all present in body (panic-responsive 100 Hz poll inside 250 ms outer cadence; SC-9e <=50 ms abort latency)"
         else
-            p5red "44. D-16 / D-18 DispatchImage wait-loop signature incomplete (EXPECTED-RED until Plan 05-02; one of A_TickCount / Sleep( / if (State.Abort) / FindText( MISSING from DispatchImage body)"
+            fail "44. D-16 / D-18 DispatchImage wait-loop signature incomplete (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; one of A_TickCount / Sleep( / if (State.Abort) / FindText( MISSING from DispatchImage body)"
         fi
     else
-        p5red "44. DispatchImage() definition not found (EXPECTED-RED until Plan 05-02; D-16 wait-loop scan needs DispatchImage to exist)"
+        fail "44. DispatchImage() definition not found (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; D-16 wait-loop scan needs DispatchImage to exist)"
     fi
 else
-    p5red "44. \$MAIN absent for D-16 wait-loop scan (EXPECTED-RED until Plan 05-02)"
+    fail "44. \$MAIN absent for D-16 wait-loop scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 # --- 45. D-03 ambiguity-margin guard: DispatchImage body contains the
@@ -1500,13 +1510,13 @@ if [ -f "$MAIN" ]; then
         if [ "$margin_lit" = 1 ] && [ "$runner_up" = 1 ]; then
             pass "45. D-03 ambiguity-margin guard: 0.05 literal AND runner-up / multi-hit count check both present in DispatchImage body (\"wrong click is worse than no click\" -- CLAUDE.md; SC-9c two-template ambiguity abort)"
         else
-            p5red "45. D-03 ambiguity-margin guard incomplete (EXPECTED-RED until Plan 05-02; got 0.05_literal=$margin_lit runner_up_check=$runner_up; the locked 0.05 margin + a count-based runner-up proxy MUST both appear inside DispatchImage)"
+            fail "45. D-03 ambiguity-margin guard incomplete (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; got 0.05_literal=$margin_lit runner_up_check=$runner_up; the locked 0.05 margin + a count-based runner-up proxy MUST both appear inside DispatchImage)"
         fi
     else
-        p5red "45. DispatchImage() definition not found (EXPECTED-RED until Plan 05-02; D-03 ambiguity scan needs DispatchImage to exist)"
+        fail "45. DispatchImage() definition not found (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; D-03 ambiguity scan needs DispatchImage to exist)"
     fi
 else
-    p5red "45. \$MAIN absent for D-03 ambiguity-margin scan (EXPECTED-RED until Plan 05-02)"
+    fail "45. \$MAIN absent for D-03 ambiguity-margin scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 # --- 46. D-24 / D-08 byte-stable Phase-4 dispatcher cluster envelope.
@@ -1557,10 +1567,10 @@ if [ -f "$MAIN" ]; then
     if [ "$p4_env_ok" = 1 ]; then
         pass "46. D-24 / D-08 byte-stable Phase-4 dispatcher cluster envelope: DispatchClick + DispatchWait + MouseBtnName retain Plan-04-02 signatures (Phase 5 only INSERTS DispatchImage alongside, never modifies the Phase-4 helpers)"
     else
-        p5red "46. D-24 / D-08 Phase-4 dispatcher envelope tampered (EXPECTED-RED while Phase-5 source not yet landed could also legitimately trip if a Phase-4 byte-stable helper was inadvertently moved; investigate -- one of: DispatchClick two-call invariant / DispatchWait chunked-Sleep / MouseBtnName lowercase->title-case mapping anchor MISSING from its byte-stable Plan-04-02 shape)"
+        fail "46. D-24 / D-08 Phase-4 dispatcher envelope tampered (MUST-PASS as of Plan 05-03 — Phase-5 source delivered; one of: DispatchClick two-call invariant / DispatchWait chunked-Sleep / MouseBtnName lowercase->title-case mapping anchor MISSING from its byte-stable Plan-04-02 shape)"
     fi
 else
-    p5red "46. \$MAIN absent for Phase-4 dispatcher byte-stable envelope scan (EXPECTED-RED until Plan 05-02)"
+    fail "46. \$MAIN absent for Phase-4 dispatcher byte-stable envelope scan (MUST-PASS as of Plan 05-03 — Phase-5 source delivered)"
 fi
 
 echo "------------------------------------------------------------"
@@ -1594,58 +1604,51 @@ echo "by Plan 04-01) is REMOVED. SC-8 a-d (Phase-4 ACT-01 + ACT-03 +"
 echo "ACT-05 + D-16 step-shape load-time rejection) behavior stays"
 echo "human_needed via the SC-8 section in"
 echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
-echo "As of Plan 05-01 (the Phase-5 substrate wave) checks 38-46 are"
-echo "EXPECTED-RED via the NEW p5_red counter; Plan 05-02 turns them"
-echo "green; Plan 05-03 finalizes them and REMOVES p5_red (mirrors"
-echo "Phase 2-03 / 02.1-03 / 03-03 / 04-03 finalize). SC-9 a-f (Phase-5"
-echo "ACT-02 + IMG-01..05 + STEP-04) behavior stays human_needed via"
-echo "the SC-9 section in docs/PHASE2-TEST-PROTOCOL.md (extended in"
-echo "place)."
-# As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 / 04-03 nothing is
-# legitimately deferred for Phase 0/1/2/2.1/3/4: any remaining
-# `expected_red` RED is a genuinely-missing artifact (src/WinMouse.ahk /
-# build.bat absent) and is a HARD failure; every Phase-2, Phase-2.1,
-# Phase-3, AND Phase-4 violation increments `fails`. The Phase-2.1
+echo "As of Plan 05-03 (the LAST Phase-5 wave) all checks 38-46"
+echo "MUST PASS too -- the Phase-5 wave-deferral (p5_red, introduced"
+echo "by Plan 05-01) is REMOVED. SC-9 a-f (Phase-5 ACT-02 + IMG-01..05"
+echo "+ STEP-04) behavior stays human_needed via the SC-9 section in"
+echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
+# As of Plan 01-03 / 02-03 / 02.1-03 / 03-03 / 04-03 / 05-03 nothing
+# is legitimately deferred for Phase 0/1/2/2.1/3/4/5: any remaining
+# `expected_red` RED is a genuinely-missing artifact (src/WinMouse.ahk
+# / build.bat / lib/cJson.ahk / lib/FindText.ahk absent) and is a
+# HARD failure; every Phase-2, Phase-2.1, Phase-3, Phase-4, AND
+# Phase-5 violation increments `fails`. The Phase-2.1
 # `p21red`/`p21_red` deferral counter + the `p21_delivered`
 # Plan-02.1-02 delivery sentinel that Plan 02.1-01 RE-INTRODUCED are
 # now REMOVED (Plan 02.1-03 finalize); the Phase-3 `p3red`/`p3_red`
 # deferral counter Plan 03-01 introduced is REMOVED (Plan 03-03
 # finalize); the Phase-4 `p4red`/`p4_red` deferral counter Plan 04-01
-# introduced is REMOVED (Plan 04-03 finalize) -- checks 21-25,
-# checks 26-30, AND checks 31-37 are ordinary mandatory checks counted
-# in `fails`, exactly like checks 12-20.
+# introduced is REMOVED (Plan 04-03 finalize); the Phase-5
+# `p5red`/`p5_red` deferral counter Plan 05-01 introduced is REMOVED
+# (Plan 05-03 finalize) -- checks 21-25, checks 26-30, checks 31-37,
+# AND checks 38-46 are ordinary mandatory checks counted in `fails`,
+# exactly like checks 12-20.
 if [ "$expected_red" -gt 0 ]; then
     echo "ERROR: $expected_red check(s) RED -- a required artifact is"
-    echo "MISSING (src/WinMouse.ahk / build.bat). No check is wave-deferred"
-    echo "as of Plan 01-03/02-03/02.1-03/03-03/04-03; treating this as a hard failure."
-fi
-if [ "$p5_red" -gt 0 ]; then
-    echo "PHASE 5: $p5_red check(s) EXPECTED-RED (Phase-5 source not yet"
-    echo "written; Plan 05-02 turns 38-46 green; Plan 05-03 finalizes them"
-    echo "by flipping p5red() -> fail() AND removing the p5_red mechanism,"
-    echo "mirroring the Plan 02-03 12-20 / Plan 02.1-03 21-25 / Plan 03-03"
-    echo "26-30 / Plan 04-03 31-37 finalize discipline). This is NOT a"
-    echo "failure -- p5_red does NOT enter the exit-0 gate (the gate stays"
-    echo "[ fails -eq 0 ] && [ expected_red -eq 0 ])."
+    echo "MISSING (src/WinMouse.ahk / build.bat / lib/cJson.ahk /"
+    echo "lib/FindText.ahk). No check is wave-deferred as of Plan"
+    echo "01-03/02-03/02.1-03/03-03/04-03/05-03; treating this as a hard failure."
 fi
 if [ "$fails" -eq 0 ] && [ "$expected_red" -eq 0 ]; then
-    echo "RESULT: ALL static checks 1-37 PASS (Phase-1 + Phase-2 +"
-    echo "Phase-2.1 + Phase-3 + Phase-4 static contract met); Phase-5"
-    echo "38-46 may be EXPECTED-RED via p5_red until Plan 05-02 lands"
-    echo "(p5_red does NOT enter the exit-0 gate; finalized by Plan"
-    echo "05-03 to mirror the Phase-1 8-9 / Phase-2 12-20 / Phase-2.1"
-    echo "21-25 / Phase-3 26-30 / Phase-4 31-37 finalize); behavioral"
-    echo "SCs stay human_needed -- NOT the gate. The Phase-2.1 behavioral"
-    echo "gate is SC-6 (TRIG-05), the Phase-3 behavioral gate is SC-7 a-e"
-    echo "(ACT-04 + SC-2/3/4), the Phase-4 behavioral gate is SC-8 a-d"
-    echo "(ACT-01 + ACT-03 + ACT-05 + D-16), and the Phase-5 behavioral"
-    echo "gate is SC-9 a-f (ACT-02 + IMG-01..05 + STEP-04) -- all in"
+    echo "RESULT: ALL static checks 1-46 PASS (Phase-1 + Phase-2 +"
+    echo "Phase-2.1 + Phase-3 + Phase-4 + Phase-5 static contract met);"
+    echo "there are NO EXPECTED-RED checks remaining for ANY phase (the"
+    echo "Phase-5 wave-deferral is finalized by Plan 05-03, mirroring the"
+    echo "Phase-1 8-9 / Phase-2 12-20 / Phase-2.1 21-25 / Phase-3 26-30"
+    echo "/ Phase-4 31-37 finalize); behavioral SCs stay human_needed --"
+    echo "NOT the gate. The Phase-2.1 behavioral gate is SC-6 (TRIG-05),"
+    echo "the Phase-3 behavioral gate is SC-7 a-e (ACT-04 + SC-2/3/4),"
+    echo "the Phase-4 behavioral gate is SC-8 a-d (ACT-01 + ACT-03 +"
+    echo "ACT-05 + D-16), and the Phase-5 behavioral gate is SC-9 a-f"
+    echo "(ACT-02 + IMG-01..05 + STEP-04) -- all in"
     echo "docs/PHASE2-TEST-PROTOCOL.md (extended in place)."
     exit 0
 else
     total=$((fails + expected_red))
     echo "RESULT: $total check(s) FAILED (fails=$fails, missing-artifact=$expected_red)."
-    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03/03-03/04-03 -- every"
+    echo "No check is EXPECTED-RED as of Plan 02-03/02.1-03/03-03/04-03/05-03 -- every"
     echo "failure above is a genuine contract violation that must be fixed."
     exit 1
 fi
