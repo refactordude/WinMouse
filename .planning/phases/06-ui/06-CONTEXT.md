@@ -69,10 +69,16 @@ backward-compatible additive only).
 <decisions>
 ## Implementation Decisions
 
-> **NOTE (post-research correction, 2026-05-23):** Two decisions
+> **NOTE (post-research correction, 2026-05-23):** Three decisions
 > below carry AHK/cJson API corrections from `06-RESEARCH.md` that
 > the planner MUST honor (these are AHK API constraints, NOT
-> preferences):
+> preferences). D-16 was additionally REVISED post-research to lock
+> the failed-step editor-highlight implementation path (polling
+> SetTimer + UI side-channel preserving Phase-5 byte-stability per
+> M12); D-31 captures that lock formally. D-32 locks the ui.window
+> persistence location (Phase-6 region, NOT inside the Phase-1
+> byte-frozen LoadConfig/SaveConfig). D-33 locks the placeholder
+> .ico files committed alongside the source for build reproducibility:
 >
 > 1. **D-11 / D-24 `step["enabled"]` Boolean probe:** cJson defaults
 >    to `BoolsAsInts := true` (lib/cJson.ahk:47-53), so JSON `true`/
@@ -272,16 +278,55 @@ backward-compatible additive only).
   Ahk2Exe). NOT changed in source — the state-swap
   helper calls `TraySetIcon` with the icon-file path.
 - **D-16: Failed-step highlight from a real trigger (not
-  dry-run).** The Phase-5 `ReportStepFailure` two-tier
-  surface (A_IconTip + queued MsgBox) is PRESERVED.
-  Phase 6 ADDS: IF the editor window is OPEN AND the
-  failed binding is the one being edited, ALSO highlight
-  the failed step row in the editor's step ListView (red
-  row + reason in status bar — same shape as the dry-run
-  failure UX, but the queued MsgBox still fires for
-  parity with non-editor cases). The highlight persists
-  until the operator opens a different binding or closes
-  the editor.
+  dry-run) (RESOLVED post-research, 2026-05-23).** The
+  Phase-5 `ReportStepFailure` two-tier surface (A_IconTip
+  + queued MsgBox) is PRESERVED. Phase 6 ADDS: IF the
+  editor window is OPEN AND the failed binding is the one
+  being edited, ALSO highlight the failed step row in the
+  editor's step ListView (red row + reason in status bar
+  — same shape as the dry-run failure UX, but the queued
+  MsgBox still fires for parity with non-editor cases).
+  The highlight persists until the operator opens a
+  different binding or closes the editor.
+  
+  **Implementation path (RESEARCH §Open Q2 RESOLVED):**
+  - A polling-based `OnStepFailureMonitor()` registered
+    as a `SetTimer(..., 500)` 500 ms callback (started at
+    MainGui creation, alongside `HooksLostMonitor`).
+  - The monitor reads `UI.LastFailureIdx` (-1 = no recent
+    failure; ≥1 = step index that failed), `UI.LastFailureReason`,
+    and `UI.LastFailureBindingName`.
+  - When `UI.LastFailureIdx >= 1` AND MainGui is visible
+    AND the editor is showing the binding named
+    `UI.LastFailureBindingName`: set the failed step row's
+    text color to red via `SetStepRowStatus(idx, "failed")`
+    (extends the existing dry-run failure helper); set a
+    status bar text to "Step <idx> failed: <reason>";
+    reset `UI.LastFailureIdx := -1` so the highlight fires
+    once per failure.
+  - **Side-channel write path (Phase-5 byte-stable):** the
+    Phase-6 region adds a small helper
+    `RecordStepFailure(idx, reason, bindingName)` that
+    writes to `UI.LastFailure*`. It is invoked from the
+    Phase-6 dry-run handler's failure branch directly (the
+    Phase-5 region stays byte-stable; the existing Phase-5
+    `ReportStepFailure` body is NOT modified). For real
+    (non-dry-run) triggers, the side-channel write is
+    invoked from a Phase-6-level helper that wraps the
+    existing Phase-5 dispatcher cluster failure path via
+    a SetTimer poll on `State.Abort` / the worker's last
+    failure-payload exposure. Whichever path keeps the
+    Phase-5 region byte-stable (check 38-45 + check 46 +
+    new check 58) is the executor's choice; the polling
+    monitor + UI side-channel preserves M12 (Phase-5
+    byte-stability) by construction.
+  - Static gate check 59 (NEW, Plan 06-01 substrate;
+    finalized Plan 06-03) anchors to: `OnStepFailureMonitor`
+    function defined + `SetTimer(OnStepFailureMonitor` /
+    `SetTimer OnStepFailureMonitor` 500 ms registration +
+    `UI.LastFailureIdx` + `UI.LastFailureReason` +
+    `UI.LastFailureBindingName` + `RecordStepFailure`
+    helper defined.
 
 ### Persistence, Reload, Hooks-Lost (GA-4)
 - **D-17: Save semantics — `Save` writes via Phase-1
@@ -498,6 +543,52 @@ backward-compatible additive only).
   UNCHANGED.** Both libraries are vendored verbatim
   (Phase 1 / Phase 5); Phase 6 calls into them, never
   edits them.
+
+### Post-Research Locks (added 2026-05-23 from plan-checker)
+
+- **D-31: Failed-step editor highlight implementation
+  path locked (RESOLVED post-research; pairs with D-16).**
+  See D-16 for the full implementation contract. The
+  locked path is: polling `OnStepFailureMonitor()`
+  SetTimer at 500 ms + Phase-6-scope `UI.LastFailureIdx`
+  / `UI.LastFailureReason` / `UI.LastFailureBindingName`
+  side-channel + Phase-6 `RecordStepFailure(idx, reason,
+  bindingName)` helper. The Phase-5 `ReportStepFailure`
+  function body STAYS BYTE-STABLE (Phase-5 region M12 +
+  check 38-45 + check 46 preserved). New static gate
+  check 59 anchors the implementation per the D-16
+  acceptance criteria.
+
+- **D-32: `ui.window` persistence location LOCKED
+  (RESOLVED post-research; pairs with D-05 + D-24).**
+  The `ui.window` read AND write both land in the new
+  Phase-6 region (Plan 06-02 source), NOT inside the
+  Phase-1 byte-frozen LoadConfig (line 180-205) or
+  SaveConfig (line 248-295) bodies. The read happens in
+  `OpenMainGui()` (reads `Cfg["ui"]["window"]` with
+  defensive guards before `MainGui.Show`); the write
+  happens in `MainGui_OnClose()` (writes `Cfg["ui"]["window"]`
+  via `MainGui.GetPos` then calls `SaveConfig(CfgPath)`
+  transitively). This preserves the Phase-1 byte-frozen
+  region md5 9268f2bf9db99dc28534cb4b6dc83a7d (lines
+  1-295) WITHOUT requiring a re-freeze. Static gate
+  check 56 is location-agnostic — it matches
+  `Cfg["ui"]["window"]` tokens anywhere in source.
+
+- **D-33: Placeholder `.ico` files committed to the repo
+  at `icons/winmouse-{armed,running,aborted,hookslost}.ico`
+  (LOCKED post-research; pairs with D-15 + D-29).** A new
+  Task 3 in Plan 06-01 generates 4 placeholder .ico files
+  (single-color or public-domain) so the Ahk2Exe build
+  is reproducible from a clean checkout AND so SC-10g
+  visual-state verification has a baseline. Operator may
+  replace them with branded icons at any time without a
+  source edit (the resource IDs 10/11/12/13 + the
+  `;@Ahk2Exe-AddResource` directive paths are stable).
+  The placeholders are byte-stable artifacts committed
+  alongside the source; their md5s are documented in the
+  Plan 06-01 SUMMARY for downstream md5-freeze enforcement
+  (operator's discretion — not a static gate check in v1).
 
 </decisions>
 
