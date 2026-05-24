@@ -1119,7 +1119,8 @@ WorkerTick() {
             ; ReleaseHeldModifiers_Stub() + State.Running := false.
             preAbort := State.Abort
             try {
-                if (State.Abort) { break }
+                if (State.Abort)
+                    break    ; D-12 abort gate (State.Abort -> break; single-line if-brace illegal in AHK v2)
                 DispatchStep(step, idx)         ; Phase-4 dispatcher
             } catch as e {
                 bname := (binding.Has("name"))
@@ -2263,7 +2264,8 @@ OnBindingDoubleClick(ctrl, info) {
             sm := String(m)
             if (sm == "Ctrl")  ChkCtrl.Value := 1
             if (sm == "Alt")   ChkAlt.Value := 1
-            if (sm == "Shift") ChkShift.Value := 1
+            if (sm == "Shift")
+                ChkShift.Value := 1
         }
     }
     if (b is Map && b.Has("key"))
@@ -2529,12 +2531,18 @@ DeterminePendingCaptureField() {
     global MainGui
     focused := ""
     try focused := MainGui.FocusedCtrl.Name
-    if (focused == "EditClickX")     return "click.x"
-    if (focused == "EditClickY")     return "click.y"
-    if (focused == "EditRegionX")    return "image.region.x"
-    if (focused == "EditRegionY")    return "image.region.y"
-    if (focused == "EditRegionW")    return "image.region.w"
-    if (focused == "EditRegionH")    return "image.region.h"
+    if (focused == "EditClickX")
+        return "click.x"
+    if (focused == "EditClickY")
+        return "click.y"
+    if (focused == "EditRegionX")
+        return "image.region.x"
+    if (focused == "EditRegionY")
+        return "image.region.y"
+    if (focused == "EditRegionW")
+        return "image.region.w"
+    if (focused == "EditRegionH")
+        return "image.region.h"
     return "click.x"
 }
 WriteCapturedCoordToEditor(field, cx, cy) {
